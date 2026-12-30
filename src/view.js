@@ -1,0 +1,282 @@
+import { T, V, place, group, model, glow, dispose, box } from './art.js'
+import { clamp, move, dist, mix, turn, PI, sites, story } from './core.js'
+import { buildCoast } from './coast.js'
+import { roomScene } from './room.js'
+import { skyWorld } from './sky.js'
+import { carMesh, launchMesh, person } from './models.js'
+import { citizens } from './citizens.js'
+export class View {
+  constructor(node) {
+    this.node = node
+    this.renderer = new T.WebGLRenderer({
+      canvas: node,
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
+    })
+    let r = this.renderer
+    r.shadowMap.type = T.PCFShadowMap
+    r.shadowMap.enabled = true
+    this.scene = new T.Scene()
+    this.cam = new T.PerspectiveCamera(62, 1, 0.045, 1430)
+    this.room = roomScene()
+    this.world = buildCoast(this.scene)
+    this.sky = skyWorld(this.scene)
+    this.people = citizens(this.scene, this.world)
+    this.cars = new Map()
+    this.humans = new Map()
+    this.yaw = -0.091
+    this.pitch = 0.12
+    this.mode = 0
+    this.aim = 0
+    this.fps = 60
+    this.lastLook = -2
+    this.sunlight = new T.SpotLight('#fff1bf', 0, 44, 0.53, 0.57, 1.33)
+    this.scene.add(this.sunlight, this.sunlight.target)
+    this.ambient = new T.PointLight('#ffb570', 0, 24, 1.3)
+    this.scene.add(this.ambient)
+    this.suri = person(this.scene, 2, 5, true)
+    this.gate = group(this.scene)
+    for (let sign of [-1, 1]) {
+      box(this.gate, glow('#6cffe7'), sign * 6, 2.17, 0, 0.168, 4.23, 0.18)
+      box(this.gate, glow('#ffcf55'), sign * 5.3, 4.23, 0, 1.6, 0.298, 0.283)
+    }
+    this.marker = group(this.scene)
+    let torus = model(this.marker, new T.TorusGeometry(1.35, 0.067, 6, 36), glow('#ffdf66'), 0, 0.175, 0)
+    torus.rotation.x = PI / 2
+    let hint = group(this.marker, 0, 2.3, 0)
+    box(hint, glow('#ffdf66'), 0, 0, 0, 0.536, 0.536, 0.536, 0, PI / 4, 0.31)
+    this.hint = hint
+    this.portals = sites
+      .filter((s) => s.inside)
+      .map((s) => {
+        let r = model(this.scene, new T.TorusGeometry(0.82, 0.039, 5, 24), glow('#61ebdd'), s.x, 0.16, s.z)
+        r.rotation.x = PI / 2
+        return r
+      })
+    this.scale = innerWidth < 900 ? 0.89 : 1
+    this.low = false
+    this.samples = []
+    this.GoalPos = V()
+  }
+  reset(g) {
+    this.yaw = g.here.a || 0
+    this.pitch = g.car ? 0.194 : 0.126
+    this.mode = 0
+    this.lastLook = -2
+  }
+  look(dx, dy, g) {
+    const v = 0.0037 * g.state.settings.sense
+    this.yaw += dx * v
+    this.pitch = clamp(this.pitch + dy * v, -0.44, 1.14)
+    this.lastLook = g.state.seconds
+  }
+  size(settings) {
+    const w = innerWidth,
+      h = innerHeight,
+      device = Math.min(devicePixelRatio || 1, 2),
+      q = settings.quality
+    let scale =
+      q === 'Tinggi' ? Math.min(device, 1.6) : q === 'Sedang' ? 1 : q === 'Rendah' ? 0.68 : this.scale
+    scale = Math.min(scale, Math.sqrt((q === 'Tinggi' ? 2850000 : 1800000) / (w * h)))
+    this.low = scale < 0.82 || q === 'Rendah'
+    this.cam.aspect = w / h
+    let width = Math.floor(w * scale),
+      height = Math.floor(h * scale)
+    if (width !== this.node.width || height !== this.node.height)
+      this.renderer.setSize(width, height, false)
+    let sh = settings.shadows && q !== 'Rendah' && (q !== 'Auto' || scale > 0.69)
+    if (sh !== this.renderer.shadowMap.enabled) {
+      this.renderer.shadowMap.enabled = sh
+      this.scene.traverse((o) => {
+        if (o.material) o.material.needsUpdate = true
+      })
+    }
+  }
+  adaptive(dt, settings) {
+    if (settings.quality !== 'Auto' || document.hidden || dt <= 0) return
+    this.samples.push(dt)
+    if (this.samples.length >= 45) {
+      let fps = 45 / this.samples.reduce((a, v) => a + v)
+      this.fps = Math.round(fps)
+      let old = this.scale
+      if (fps < Math.min(30, settings.limit * 0.82)) this.scale = Math.max(0.58, this.scale - 0.1125)
+      else if (fps > settings.limit * 0.91)
+        this.scale = Math.min(innerWidth < 900 ? 1.33 : 1.13, this.scale + 0.052)
+      if (old !== this.scale) this.size(settings)
+      this.samples = []
+    }
+  }
+  syncCars(g, pov, dt) {
+    let list = g.state.cars.concat(g.taxi ? [g.taxi] : [])
+    for (let [id, m] of this.cars)
+      if (!list.includes(m.c) || m.paint !== m.c.paint) {
+        dispose(m.root)
+        this.cars.delete(id)
+      }
+    for (let c of list) {
+      let m = this.cars.get(c.id),
+        show = dist(c, g.p) < (this.low ? 72 : 134)
+      if (!show) {
+        if (m) m.root.visible = false
+        continue
+      }
+      if (!m) {
+        m = (c.type === 4 ? launchMesh : carMesh)(this.scene, c)
+        m.c = c
+        m.paint = c.paint
+        this.cars.set(c.id, m)
+      }
+      let current = c === g.car || c === g.taxi
+      m.root.visible = true
+      m.setPose(g.state.seconds, current ? g.steer : 0, current && g.braking, current && pov)
+    }
+  }
+  draw(g, ui, dt) {
+    const { state: s, p, car, inside } = g,
+      h = g.here,
+      driving = car || g.taxi,
+      t = s.seconds,
+      settings = s.settings
+    const { cam, renderer, scene, room } = this
+    let photo = ui.app === 'camera',
+      selfie = photo && ui.selfie && !driving,
+      cinema = this.mode === 2 && !photo
+    const sceneTalk = ui.panel === 'story' && !inside,
+      caller = sceneTalk && story[s.stage]?.speaker === 'Suri'
+    let pov = (this.mode === 1 || photo) && !selfie && !sceneTalk
+    let sceneNow = inside ? room : scene
+    if (driving && t - this.lastLook > 1.15 && Math.abs(driving.speed) > 1 && !photo) {
+      this.yaw += turn(this.yaw, driving.a) * clamp(dt * (g.taxi ? 6 : 3.75))
+      this.pitch = mix(this.pitch, 0.182, clamp(dt * 1.77))
+    }
+    if (!inside) this.syncCars(g, pov, dt)
+    for (let q of s.people) {
+      let current = q === p,
+        m = this.humans.get(q.id)
+      if (!m || m.outfit !== q.outfit) {
+        if (m) dispose(m.root)
+        m = person(scene, q.id, q.outfit)
+        m.outfit = q.outfit
+        this.humans.set(q.id, m)
+      }
+      let parent = inside && current ? room : scene
+      if (m.root.parent !== parent) parent.add(m.root)
+      m.root.visible = current ? !driving && !pov && !caller : q.car == null && dist(q, p) < 70
+      if (!m.root.visible) continue
+      let o = current ? h : q
+      let height = inside && current ? 0.024 : 0.12
+      m.root.position.set(o.x, height + (current ? (g.swim ? -0.96 : g.y) : 0), o.z)
+      m.root.rotation.y = -o.a
+      if (current) m.pose(g.walk, g.pace, g.y > 0.07 && !g.swim, g.crouch, !!ui.app, g.swim, !!g.seat)
+      else m.pose(t, 0)
+    }
+    const mobileVert = cam.aspect < 0.9
+    let a = cinema ? this.yaw + 0.38 * t : this.yaw,
+      tilt = cinema ? 0.29 + 0.114 * Math.sin(t) : this.pitch
+    let r = driving ? (cinema ? 10 : 6.38) : cinema ? 4.13 : inside ? 2.73 : 4.47
+    if (mobileVert) r *= driving ? 1.23 : 1.12
+    let centerY = driving
+      ? 1.23
+      : 1.47 + g.y * 0.63 - (g.swim ? 0.92 : 0) - (g.crouch ? 0.29 : 0) - (g.seat ? 0.32 : 0)
+    if (selfie) {
+      a = h.a + PI
+      r = 1.02
+      centerY = 1.6
+      tilt = 0.123
+    }
+    let fov = photo
+      ? 53 / (ui.zoom || 1)
+      : settings.fov + (mobileVert ? 8 : 0) + (driving ? clamp(Math.abs(driving.speed) * 0.195, 0, 8) : 0)
+    cam.fov = fov
+    cam.updateProjectionMatrix()
+    if (pov) {
+      let eye = driving ? this.cars.get(driving.id) : null
+      let start = driving ? move(move(h, h.a, 0.115), h.a - PI / 2, 0.394) : h
+      let eyeY = eye ? eye.h + 0.326 : centerY + 0.28
+      if (driving && !photo) {
+        tilt = clamp(tilt * 0.58, -0.21, 0.32)
+        a = h.a + clamp(turn(h.a, a), -1.38, 1.38)
+      }
+      let b = move(start, a, 3)
+      cam.position.set(start.x, eyeY, start.z)
+      cam.lookAt(b.x, eyeY - Math.tan(tilt) * 3, b.z)
+    } else {
+      let focus = h
+      if (sceneTalk) {
+        if (caller) {
+          const pt = sites.find((k) => k.id === story[s.stage].at)
+          focus = { x: pt.x, z: pt.z - 1.48 }
+          a = Math.atan2(focus.x - h.x, h.z - focus.z) - 0.22
+        } else a = h.a + PI - 0.37
+        r = 1.47
+        centerY = 1.296
+        tilt = 0.052
+      }
+      let end
+      for (let d = 0.17; d <= r + 0.18; d += 0.17) {
+        let b = move(focus, a, -Math.min(d, r) * Math.cos(tilt))
+        let y = Math.max(0.273, centerY + Math.min(d, r) * Math.sin(tilt))
+        if (
+          inside
+            ? Math.abs(b.x) > 6.64 || Math.abs(b.z) > 6.06 || y > 4.34
+            : this.world.blocked(b.x, b.z, 0.155, y)
+        )
+          break
+        end = V(b.x, y, b.z)
+      }
+      cam.position.copy(end || V(h.x, centerY + 0.41, h.z + 0.04))
+      cam.lookAt(focus.x, centerY, focus.z)
+    }
+    if (!inside) {
+      const dest = story[s.stage],
+        at = sites.find((o) => o.id === dest?.at)
+      this.suri.root.visible = !!at && dest.speaker === 'Suri' && dist(p, at) < 54
+      if (this.suri.root.visible) {
+        let a = this.suri.root
+        a.position.set(at.x, 0.12, at.z - 1.48)
+        a.rotation.y = Math.atan2(a.position.x - p.x, a.position.z - p.z)
+        this.suri.pose(t, 0, false, false, ui.panel !== 'story')
+      }
+      this.gate.visible = s.job?.kind === 'race' && !!g.target && !s.route
+      if (this.gate.visible) {
+        this.gate.position.set(g.target.x, 0, g.target.z)
+        this.gate.rotation.y = [2, 5].includes(s.job.lap) ? PI / 2 : 0
+      }
+      let { night, wet } = this.sky.update(p, s.time, t, s.climate, dt, cam)
+      g.wet = wet
+      this.world.update(p, t, night, wet, this.low, s.found)
+      let lamp = this.sunlight,
+        lit = driving && (night > 0.26 || driving.lights)
+      lamp.intensity = lit ? 188 : 0
+      lamp.castShadow = false
+      if (lit) {
+        let z = move(h, h.a, 2.27),
+          t = move(h, h.a, 16)
+        lamp.position.set(z.x, 0.782, z.z)
+        lamp.target.position.set(t.x, 0.05, t.z)
+      }
+      this.ambient.intensity = night * 34
+      this.ambient.position.set(h.x + 3, 5, h.z + 1)
+      for (let m of this.portals) m.visible = dist(m.position, p) < 40
+      const b = g.target
+      this.marker.visible = !!b && dist(h, b) < 47 && dist(h, b) > 1.6
+      if (b) {
+        this.marker.position.set(b.x, 0, b.z)
+        this.hint.rotation.y = t * 1.69
+        this.hint.position.y = 2.42 + 0.16 * Math.sin(t * 2.4)
+      }
+    }
+    renderer.render(sceneNow, cam)
+  }
+  capture() {
+    let c = document.createElement('canvas')
+    let w = this.node.width,
+      h = this.node.height,
+      k = Math.min(1, 600 / Math.max(w, h))
+    c.width = w * k
+    c.height = h * k
+    c.getContext('2d').drawImage(this.node, 0, 0, c.width, c.height)
+    return c.toDataURL('image/jpeg', 0.69)
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "kaizo-sagara-bay",
+  "version": "1.0.0",
+  "description": "An offline single-player coastal adventure with a 3D city, vehicles and an interactive phone",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test tests/core.test.mjs",
+    "build": "node build.mjs",
+    "qa": "node tests/play.mjs",
+    "smoke": "node tests/release.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/archivo-black": "^6.0.0",
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "esbuild": "^0.25.10",
+    "lucide": "^0.468.0",
+    "three": "^0.179.1"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.56.1"
+  }
+}

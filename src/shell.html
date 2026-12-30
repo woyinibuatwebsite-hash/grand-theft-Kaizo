@@ -1,0 +1,50 @@
+<div id="game">
+  <canvas id="scene" aria-label="Sagara Bay"></canvas>
+  <div id="shade"></div>
+  <div id="hud">
+    <div id="top">
+      <div class="logo">
+        <svg viewBox="0 0 52 42" width="53" fill="none">
+          <path fill="#ffcf53" d="M20 2h30l-4 7H16z" />
+          <path fill="#ff974c" d="M14 13h24l-5 7H10z" />
+          <path fill="#ff6a58" d="M8 24h32l6 7H4z" />
+          <path fill="#fa4467" d="M2 35h45l5 6H0z" /></svg
+        ><span>KAIZO</span>
+      </div>
+      <button id="task" data-do="map"></button>
+    </div>
+    <div id="corner">
+      <div id="cash"></div>
+      <button data-do="pause" id="menu" aria-label="Jeda"></button>
+      <div id="clock"></div>
+      <div id="wanted"></div>
+    </div>
+    <div id="pin"></div>
+    <div id="radar">
+      <button id="mini" data-do="map" aria-label="Buka peta">
+        <canvas width="360" height="360" id="minimap"></canvas><span>N</span>
+      </button>
+      <div id="status"></div>
+      <div id="road"></div>
+    </div>
+    <div id="quick"></div>
+    <div id="speed"></div>
+    <button id="action" data-do="use"></button>
+    <div id="pad"><div id="stick"></div></div>
+    <div id="touch"></div>
+    <button id="call" data-do="answer"></button>
+  </div>
+  <div id="screen" hidden></div>
+  <div id="device" hidden>
+    <div id="phoneTop"></div>
+    <div id="apps"></div>
+    <div id="phoneNav"></div>
+  </div>
+  <div id="cameraUI" hidden></div>
+  <div id="notice" role="status"></div>
+  <div id="splash">
+    <div class="logo">KAIZO</div>
+    <div>SAGARA BAY</div>
+    <i></i>
+  </div>
+</div>
