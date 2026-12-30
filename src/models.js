@@ -1,3 +1,6 @@
+import { cockpit } from './motion.js'
+import { jacket, tailor, visage } from './wardrobe.js'
+import { grandTourer } from './coupe.js'
 import {
   T,
   box,
@@ -33,7 +36,7 @@ const mirrorGlass = new T.ShaderMaterial({
   vec3 c=mix(vec3(.055,.064,.123),vec3(.205,.295,.419),f);
   c+=vec3(.17,.118,.112)*pow(max(0.,1.-abs(r.y-.28)),5.);
   c+=vec3(.047,.058,.063)*smoothstep(.64,.66,sin(r.x*18.+r.y*23.));
-  gl_FragColor=vec4(c,1.);
+  gl_FragColor=vec4(pow(c,vec3(2.2)),1.);
  }`,
 })
 const trim = '#171b29',
@@ -70,35 +73,39 @@ export function person(parent, id = 0, color = 0, extra = false) {
   cyl(torso, hood, 0, 0.083, 0, 0.178, 0.016, 0.178, 14).scale.z = 0.136
   rod(torso, flesh, [0, 0.49, 0], [0, 0.63, 0], 0.066)
   oval(torso, accent, 0, 0.51, 0.012, 0.122, 0.046, 0.101)
-  box(torso, '#f5d6a3', 0, 0.28, -0.137, 0.014, 0.34, 0.014)
+  if (!extra) {
+    rod(torso, '#e4b87b', [0, 0.101, -0.14], [0, 0.37, -0.155], 0.006)
+    rod(torso, '#e4b87b', [0, 0.37, -0.155], [0, 0.489, -0.12], 0.006)
+  }
   if (!extra) {
     box(torso, trim, 0.099, 0.128, -0.106, 0.127, 0.092, 0.068, -0.45)
     box(torso, '#dfae55', 0.095, 0.144, -0.145, 0.035, 0.016, 0.015)
-    for (let j = 0; j < 3; j++)
-      box(torso, accent, 0, 0.165 + j * 0.032, 0.14, 0.22 - 0.032 * j, 0.011, 0.007)
-    oval(torso, '#fc8952', 0, 0.316, 0.127, 0.113, 0.104, 0.011, 18)
-    label(torso, female ? 'KZ' : '87', 0, 0.315, 0.143, 0.234, 0.144, '#fff9dd', null, 0, 'italic 900')
-    label(torso, 'SAGARA', 0, 0.444, 0.119, 0.206, 0.057, '#fff9dd', null)
+    jacket(torso, hood, accent, female)
     box(torso, '#ffd952', 0.109, 0.404, -0.126, 0.062, 0.057, 0.015)
   }
-  skin(head, flesh, [
-    [0, 0.053, 0.06, -0.039],
-    [0.043, 0.087, 0.096, -0.022],
-    [0.118, 0.109, 0.106, -0.018],
-    [0.193, 0.106, 0.111, -0.007],
-    [0.239, 0.069, 0.083],
-  ])
+  skin(
+    head,
+    flesh,
+    [
+      [0, 0.053, 0.06, -0.039],
+      [0.043, 0.087, 0.096, -0.022],
+      [0.118, 0.109, 0.106, -0.018],
+      [0.193, 0.106, 0.111, -0.007],
+      [0.239, 0.069, 0.083],
+    ],
+    extra ? 12 : 24,
+  )
   oval(head, hair, 0, 0.201, 0.019, 0.122, 0.105, 0.128)
   oval(head, hair, 0, 0.148, 0.078, 0.114, 0.109, 0.075)
   for (let s of [-1, 1]) {
     oval(head, flesh, s * 0.108, 0.103, 0.006, 0.016, 0.032, 0.019)
     oval(head, hair, s * 0.099, 0.158, 0.008, 0.021, 0.064, 0.065)
-    box(head, trim, s * 0.044, 0.114, -0.118, 0.031, 0.009, 0.008, s * -0.22)
-    box(head, hair, s * 0.044, 0.14, -0.117, 0.047, 0.009, 0.008, s * -0.21, s * 0.09)
+    if (extra) box(head, trim, s * 0.044, 0.114, -0.118, 0.031, 0.009, 0.008, s * -0.22)
+    if (extra) box(head, hair, s * 0.044, 0.14, -0.117, 0.047, 0.009, 0.008, s * -0.21, s * 0.09)
     if (!extra) oval(head, '#ffd877', s * 0.119, 0.081, 0.008, 0.008, 0.014, 0.009)
   }
   oval(head, flesh, 0, 0.091, -0.126, 0.017, 0.025, 0.016)
-  box(head, '#783734', 0, 0.048, -0.113, 0.046, 0.006, 0.005)
+  if (extra) box(head, '#783734', 0, 0.048, -0.113, 0.046, 0.006, 0.005)
   let pony = group(waist, 0, 0.845, 0.118)
   if (female) {
     oval(pony, hair, 0, 0.023, 0.017, 0.079, 0.077, 0.075)
@@ -130,6 +137,7 @@ export function person(parent, id = 0, color = 0, extra = false) {
       for (let s of [-1, 1]) oval(head, '#1d3441', s * 0.123, 0.098, 0, 0.033, 0.052, 0.048)
     }
   }
+  const emote = extra ? null : visage(head, pony, female, flesh, hair, id)
   bake(head)
   bake(pony)
   bake(torso)
@@ -166,7 +174,7 @@ export function person(parent, id = 0, color = 0, extra = false) {
     oval(arm, accent, 0, -0.025, 0, 0.083, 0.1, 0.095)
     rod(arm, accent, [0, -0.026, 0], [s * 0.015, -0.281, 0.018], 0.082, 0.063)
     for (let j = 0; j < 2; j++)
-      cyl(arm, hood, s * 0.006, -0.108 - j * 0.036, 0.007, 0.079 - 0.004 * j, 0.017)
+      cyl(arm, hood, s * 0.006, -0.108 - j * 0.036, 0.007, 0.089 - 0.003 * j, 0.018, 0.087 - 0.003 * j, 16)
     rod(fore, accent, [0, 0.01, 0], [0, -0.227, -0.024], 0.07, 0.052)
     cyl(fore, hood, 0, -0.222, -0.024, 0.055, 0.046)
     oval(fore, flesh, 0, -0.295, -0.039, 0.041, 0.077, 0.051)
@@ -174,6 +182,7 @@ export function person(parent, id = 0, color = 0, extra = false) {
       oval(fore, flesh, -s * 0.025, -0.289, -0.078, 0.024, 0.041, 0.022)
       cyl(fore, trim, 0, -0.252, -0.029, 0.047, 0.02)
     }
+    if (!extra) tailor(s, arm, fore, upper, lower, hood, accent, cloth, flesh)
     for (let o of [lower, upper, fore, arm]) bake(o)
     limbs.push({ s, upper, lower, arm, fore })
   }
@@ -184,21 +193,31 @@ export function person(parent, id = 0, color = 0, extra = false) {
   let shade = blob(root, 0, 0, 0.96, 0.63)
   if (!female) body.scale.set(1.1, 1.061, 1.06)
   function pose(t, spd, jump = false, crouch = false, holding = false, swim = false, sit = false) {
+    emote?.(t, holding && id === 2)
     const run = clamp(spd / 5),
       phase = t,
       step = Math.sin(phase) * run
     waist.position.y = 0.89 + 0.048 * Math.abs(step) - 0.218 * crouch - 0.32 * sit + 0.006 * Math.sin(phase)
     waist.rotation.x = -0.07 * run - 0.19 * crouch - 0.11 * jump - (swim ? 1.16 : 0)
-    torso.rotation.y = -step * 0.175
+    const idle = 1 - run
+    waist.position.x = idle * (0.013 + 0.014 * Math.sin(t * 0.49))
+    waist.rotation.z = idle * (0.025 * Math.sin(t * 0.63) + 0.023) + step * 0.036
+    waist.rotation.y = step * 0.17 + idle * 0.073
+    torso.rotation.y = -step * 0.255 - idle * 0.089
+    torso.scale.y = 1 + 0.007 * Math.sin(t * 1.63)
     head.rotation.y = holding ? -0.23 : 0.1 * Math.cos(t * 0.33)
-    head.rotation.x = holding ? -0.41 : 0.03 * Math.cos(t)
+    head.rotation.x = holding ? -0.21 : 0.03 * Math.cos(t)
     pony.rotation.x = 0.14 + run * (0.39 + 0.12 * Math.sin(t * 2))
-    pony.rotation.z = step * 0.17
+    pony.rotation.z = step * 0.17 + 0.055 * Math.sin(t * 1.34)
     phone.visible = !!holding
     for (let { s, upper, lower, arm, fore } of limbs) {
-      upper.rotation.z = s * 0.051
+      upper.rotation.z = s * (0.043 + 0.059 * idle)
       upper.rotation.x =
-        step * 0.88 * s + 0.6 * crouch + (jump ? (s > 0 ? 0.95 : 0.2) : 0) + (sit ? 1.46 : 0)
+        (s < 0 ? 0.101 : -0.056) * idle +
+        step * 0.77 * s +
+        0.6 * crouch +
+        (jump ? (s > 0 ? 0.95 : 0.2) : 0) +
+        (sit ? 1.46 : 0)
       lower.rotation.x =
         -0.085 -
         run * (0.34 + 0.61 * Math.max(0, -s * Math.cos(phase))) -
@@ -207,8 +226,28 @@ export function person(parent, id = 0, color = 0, extra = false) {
         (sit ? 1.43 : 0)
       arm.rotation.x = swim ? t + s * 1.6 : holding && s > 0 ? 0.54 : jump ? -1.22 : -step * s * 0.77 - 0.08
       fore.rotation.x = holding && s > 0 ? 1.52 + 0.045 * Math.sin(t * 3) : 0.21 + 0.76 * run
-      arm.rotation.z = s * (jump ? 0.89 : 0.093)
+      arm.rotation.z = s * (jump ? 0.89 : 0.124 + 0.045 * Math.cos(t * 0.9) + 0.08 * run)
+      if (!jump && !sit && !swim && !crouch) {
+        const stride = s * Math.sin(phase)
+        const swing = Math.max(0, Math.cos(phase) * s)
+        upper.rotation.x += run * (0.18 + swing * 0.32)
+        lower.rotation.x = -0.058 - run * (0.22 + swing * 0.93)
+        fore.rotation.x += idle * 0.113
+        if (!(holding && s > 0)) arm.rotation.x += -0.049 + idle * 0.088 * Math.sin(t * 0.81 + s)
+      }
       fore.rotation.z = holding && s > 0 ? -0.44 : 0
+    }
+    if (!swim && !jump && !sit && !crouch) {
+      let planted = 0.693
+      for (const { upper, lower } of limbs) {
+        const a = upper.rotation.x + waist.rotation.x,
+          b = a + lower.rotation.x
+        planted = Math.max(
+          planted,
+          0.408 * Math.cos(a) + 0.452 * Math.cos(b) + Math.max(0, 0.123 * Math.sin(b)),
+        )
+      }
+      waist.position.y = planted + 0.014 + 0.008 * Math.sin(phase * 2) * run
     }
     shade.visible = !swim
   }
@@ -256,174 +295,131 @@ export function carMesh(p, c, simple = false) {
     roof = sport ? 1.28 : suv ? 1.8 : 1.49
   const dark = '#141925',
     r = suv ? 0.419 : 0.36
-  box(rigid, dark, 0, 0.275, 0, 1.86, 0.22, 4.23)
-  let shell = group(frame)
-  loft(shell, color, [
-    [-2.29, 0.814, 0.24, h - 0.213],
-    [-2.13, 0.951, 0.196, h - 0.12],
-    [-1.47, 0.985, 0.219, h - 0.046],
-    [-0.76, 0.928, 0.222, h],
-    [0.38, 0.936, 0.217, h + 0.018],
-    [1.33, 1, 0.218, h + 0.057],
-    [2.09, 0.964, 0.236, h + 0.072],
-    [2.228, 0.884, 0.272, h - 0.008],
-  ])
-  loft(rigid, dark, [
-    [-2.316, 0.845, 0.127, 0.239],
-    [-2.06, 0.97, 0.124, 0.24],
-    [1.99, 0.959, 0.14, 0.26],
-    [2.237, 0.903, 0.187, 0.315],
-  ])
-  let zf = sport ? -0.455 : -0.583,
-    zr = suv ? 1.45 : sport ? 0.655 : 0.836,
-    zb = suv ? 1.89 : 1.588
-  let windows = group(frame)
-  let windowMat = mirrorGlass
-  loft(windows, windowMat, [
-    [-1.233, 0.823, h - 0.048, h + 0.023],
-    [zf, 0.771, h - 0.03, roof - 0.017, 0.68],
-    [zr, 0.779, h - 0.03, roof - 0.02, 0.685],
-    [zb, 0.873, h - 0.006, h + 0.068],
-  ])
-  loft(rigid, color, [
-    [zf - 0.026, 0.711, roof - 0.061, roof + 0.021],
-    [0.067, 0.747, roof - 0.033, roof + 0.062],
-    [zr + 0.095, 0.749, roof - 0.046, roof + 0.032],
-  ])
-  for (let s of [-1, 1]) {
-    rod(rigid, color, [s * 0.828, h, -1.233], [s * 0.7, roof - 0.008, zf], 0.044)
-    rod(rigid, color, [s * 0.838, h + 0.04, zb], [s * 0.715, roof, zr], 0.099, 0.063)
-    box(rigid, dark, s * 0.78, (roof + h) * 0.5, 0.437, 0.065, roof - h, 0.084, 0, s * 0.126)
-    box(rigid, dark, s * 0.892, h, -0.564, 0.284, 0.043, 0.076)
-    oval(rigid, color, s * 1.018, h + 0.073, -0.579, 0.133, 0.069, 0.102, 8)
-    box(rigid, dark, s * 0.942, h - 0.103, 0.474, 0.022, 0.032, 0.177)
-    box(rigid, cop ? '#245194' : dark, s * 0.943, cop ? 0.621 : 0.236, 0, 0.022, cop ? 0.247 : 0.088, 1.995)
-    box(rigid, dark, s * 0.659, h - 0.22, -2.238, 0.479, 0.148, 0.091, -s * 0.17)
-    box(rigid, glow('#fff3c2'), s * 0.654, h - 0.201, -2.286, 0.393, 0.056, 0.077, -s * 0.17)
-    box(rigid, dark, s * 0.768, 0.348, 2.215, 0.293, 0.186, 0.069)
-    cyl(rigid, '#9fa9b8', s * 0.734, 0.256, 2.236, 0.081, 0.168).rotation.x = PI / 2
-    cyl(rigid, dark, s * 0.734, 0.256, 2.323, 0.059, 0.011).rotation.x = PI / 2
-    if (sport) {
-      box(rigid, dark, s * 0.624, h + 0.079, 1.961, 0.075, 0.173, 0.126)
-      box(rigid, dark, s * 0.922, h + 0.153, 1.974, 0.037, 0.142, 0.346, 0, 0, 0.11)
-    }
-  }
-  if (sport) box(rigid, dark, 0, h + 0.167, 1.966, 1.84, 0.045, 0.243, 0, 0, 0.107)
-  box(rigid, dark, 0, h - 0.138, 2.229, 1.755, 0.219, 0.035)
-  box(rigid, dark, 0, 0.35, -2.287, 0.772, 0.202, 0.045)
-  if (!simple) {
-    label(rigid, 'SB  •  ' + String(1300 + c.id), 0, 0.41, 2.27, 0.472, 0.142, '#27303b', '#ffdc83')
-    label(
-      rigid,
-      sport ? 'K E S T R E L' : suv ? 'B A T U' : 'L U M A',
-      0,
-      h - 0.121,
-      2.267,
-      0.431,
-      0.089,
-      '#fff',
-      null,
-    )
-    for (let i = -2; i < 3; i++) box(rigid, '#384253', i * 0.137, 0.219, 2.235, 0.036, 0.122, 0.16)
-  }
-  let lights = group(frame),
-    tail = new T.MeshBasicMaterial({ color: '#fe3c38' })
-  for (let s of [-1, 1]) {
-    box(lights, tail, s * 0.608, h - 0.118, 2.258, 0.49, 0.055, 0.027)
-    box(lights, tail, s * 0.817, h - 0.149, 2.259, 0.068, 0.104, 0.026)
-  }
-  let blinkers = [-1, 1].map((s) =>
-    box(lights, glow('#ffac27'), s * 0.822, h - 0.205, 2.266, 0.13, 0.042, 0.031),
-  )
-  let bar = []
-  if (cop) {
-    box(rigid, dark, 0, roof + 0.085, 0.026, 1.21, 0.057, 0.36)
-    for (let s of [-1, 1])
-      bar.push(box(lights, new T.MeshBasicMaterial(), s * 0.279, roof + 0.163, 0.02, 0.523, 0.112, 0.284))
-  }
-  const wheels = []
-  for (let s of [-1, 1])
-    for (let z of [-1.43, 1.405]) {
-      let wheel = group(root, s * 0.901, r, z),
-        rim = group(wheel)
-      const disc = (col, rx, w, x) => (cyl(rim, col, s * x, 0, 0, rx, w, rx, 16).rotation.z = PI / 2)
-      disc('#121420', r, 0.236, 0)
-      disc('#768099', r * 0.68, 0.018, 0.121)
-      disc(dark, r * 0.58, 0.021, 0.127)
-      disc('#ffbb65', r * 0.177, 0.026, 0.145)
-      if (!simple)
-        for (let i = 0; i < 6; i++)
-          box(rim, '#c7c7c9', s * 0.146, 0, 0, 0.018, 0.052, r * 1.22, 0, 0, (i * PI) / 6)
-      bake(rim)
-      wheels.push({ wheel, rim, z })
-    }
+  let shell,
+    windows,
+    blinkers,
+    tail,
+    bar = [],
+    wheels = []
   if (sport && !simple) {
-    for (const s of [-1, 1]) {
-      for (const z of [-1.55, 1.55]) {
-        const y = z < 0 ? h - 0.046 : h + 0.069
-        box(
-          rigid,
-          '#211e30',
-          s * 0.141,
-          y,
-          z < 0 ? -1.669 : 1.859,
-          0.17,
-          0.018,
-          z < 0 ? 0.85 : 0.457,
-          0,
-          0,
-          z < 0 ? -0.105 : 0.023,
-        )
-        for (let j = -2; j <= 2; j++)
-          box(
-            rigid,
-            '#222231',
-            s * 0.958,
-            0.445 + j * 0.013,
-            0.914 + j * 0.062,
-            0.042,
-            0.193,
-            0.032,
-            0,
-            0,
-            -0.47,
-          )
-      }
-      for (let j = 0; j < 4; j++)
-        box(
-          rigid,
-          trim,
-          s * 0.59,
-          h + 0.039 - j * 0.003,
-          -0.901 - j * 0.076,
-          0.276,
-          0.025,
-          0.041,
-          0,
-          0,
-          -0.13,
-        )
-      rod(rigid, '#ffb951', [s * 0.994, 0.309, 1.256], [s * 0.963, 0.277, -1.216], 0.012)
-    }
-    for (let i = 1; i <= 6; i++)
+    ;({ shell, windows, blinkers, tail, wheels } = grandTourer(root, frame, c, color, r))
+  } else {
+    box(rigid, dark, 0, 0.275, 0, 1.86, 0.22, 4.23)
+    shell = group(frame)
+    loft(shell, color, [
+      [-2.29, 0.814, 0.24, h - 0.213],
+      [-2.13, 0.951, 0.196, h - 0.12],
+      [-1.47, 0.985, 0.219, h - 0.046],
+      [-0.76, 0.928, 0.222, h],
+      [0.38, 0.936, 0.217, h + 0.018],
+      [1.33, 1, 0.218, h + 0.057],
+      [2.09, 0.964, 0.236, h + 0.072],
+      [2.228, 0.884, 0.272, h - 0.008],
+    ])
+    loft(rigid, dark, [
+      [-2.316, 0.845, 0.127, 0.239],
+      [-2.06, 0.97, 0.124, 0.24],
+      [1.99, 0.959, 0.14, 0.26],
+      [2.237, 0.903, 0.187, 0.315],
+    ])
+    let zf = sport ? -0.455 : -0.583,
+      zr = suv ? 1.45 : sport ? 0.655 : 0.836,
+      zb = suv ? 1.89 : 1.588
+    windows = group(frame)
+    let windowMat = mirrorGlass
+    loft(windows, windowMat, [
+      [-1.233, 0.823, h - 0.048, h + 0.023],
+      [zf, 0.771, h - 0.03, roof - 0.017, 0.68],
+      [zr, 0.779, h - 0.03, roof - 0.02, 0.685],
+      [zb, 0.873, h - 0.006, h + 0.068],
+    ])
+    loft(rigid, color, [
+      [zf - 0.026, 0.711, roof - 0.061, roof + 0.021],
+      [0.067, 0.747, roof - 0.033, roof + 0.062],
+      [zr + 0.095, 0.749, roof - 0.046, roof + 0.032],
+    ])
+    for (let s of [-1, 1]) {
+      rod(rigid, color, [s * 0.828, h, -1.233], [s * 0.7, roof - 0.008, zf], 0.044)
+      rod(rigid, color, [s * 0.838, h + 0.04, zb], [s * 0.715, roof, zr], 0.099, 0.063)
+      box(rigid, dark, s * 0.78, (roof + h) * 0.5, 0.437, 0.065, roof - h, 0.084, 0, s * 0.126)
+      box(rigid, dark, s * 0.892, h, -0.564, 0.284, 0.043, 0.076)
+      oval(rigid, color, s * 1.018, h + 0.073, -0.579, 0.133, 0.069, 0.102, 8)
+      box(rigid, dark, s * 0.942, h - 0.103, 0.474, 0.022, 0.032, 0.177)
       box(
-        windows,
-        trim,
+        rigid,
+        cop ? '#245194' : dark,
+        s * 0.943,
+        cop ? 0.621 : 0.236,
         0,
-        roof - 0.03 - i * 0.051,
-        0.656 + i * 0.123,
-        1.387 + i * 0.029,
-        0.021,
-        0.067,
-        0,
-        0,
-        0.355,
+        0.022,
+        cop ? 0.247 : 0.088,
+        1.995,
       )
+      box(rigid, dark, s * 0.659, h - 0.22, -2.238, 0.479, 0.148, 0.091, -s * 0.17)
+      box(rigid, glow('#fff3c2'), s * 0.654, h - 0.201, -2.286, 0.393, 0.056, 0.077, -s * 0.17)
+      box(rigid, dark, s * 0.768, 0.348, 2.215, 0.293, 0.186, 0.069)
+      cyl(rigid, '#9fa9b8', s * 0.734, 0.256, 2.236, 0.081, 0.168).rotation.x = PI / 2
+      cyl(rigid, dark, s * 0.734, 0.256, 2.323, 0.059, 0.011).rotation.x = PI / 2
+      if (sport) {
+        box(rigid, dark, s * 0.624, h + 0.079, 1.961, 0.075, 0.173, 0.126)
+        box(rigid, dark, s * 0.922, h + 0.153, 1.974, 0.037, 0.142, 0.346, 0, 0, 0.11)
+      }
+    }
+    if (sport) box(rigid, dark, 0, h + 0.167, 1.966, 1.84, 0.045, 0.243, 0, 0, 0.107)
+    box(rigid, dark, 0, h - 0.138, 2.229, 1.755, 0.219, 0.035)
+    box(rigid, dark, 0, 0.35, -2.287, 0.772, 0.202, 0.045)
+    if (!simple) {
+      label(rigid, 'SB  •  ' + String(1300 + c.id), 0, 0.41, 2.27, 0.472, 0.142, '#27303b', '#ffdc83')
+      label(
+        rigid,
+        sport ? 'K E S T R E L' : suv ? 'B A T U' : 'L U M A',
+        0,
+        h - 0.121,
+        2.267,
+        0.431,
+        0.089,
+        '#fff',
+        null,
+      )
+      for (let i = -2; i < 3; i++) box(rigid, '#384253', i * 0.137, 0.219, 2.235, 0.036, 0.122, 0.16)
+    }
+    let lights = group(frame)
+    tail = new T.MeshBasicMaterial({ color: '#fe3c38' })
+    for (let s of [-1, 1]) {
+      box(lights, tail, s * 0.608, h - 0.118, 2.258, 0.49, 0.055, 0.027)
+      box(lights, tail, s * 0.817, h - 0.149, 2.259, 0.068, 0.104, 0.026)
+    }
+    blinkers = [-1, 1].map((s) =>
+      box(lights, glow('#ffac27'), s * 0.822, h - 0.205, 2.266, 0.13, 0.042, 0.031),
+    )
+
+    if (cop) {
+      box(rigid, dark, 0, roof + 0.085, 0.026, 1.21, 0.057, 0.36)
+      for (let s of [-1, 1])
+        bar.push(box(lights, new T.MeshBasicMaterial(), s * 0.279, roof + 0.163, 0.02, 0.523, 0.112, 0.284))
+    }
+
+    for (let s of [-1, 1])
+      for (let z of [-1.43, 1.405]) {
+        let wheel = group(root, s * 0.901, r, z),
+          rim = group(wheel)
+        const disc = (col, rx, w, x) => (cyl(rim, col, s * x, 0, 0, rx, w, rx, 16).rotation.z = PI / 2)
+        disc('#121420', r, 0.236, 0)
+        disc('#768099', r * 0.68, 0.018, 0.121)
+        disc(dark, r * 0.58, 0.021, 0.127)
+        disc('#ffbb65', r * 0.177, 0.026, 0.145)
+        if (!simple)
+          for (let i = 0; i < 6; i++)
+            box(rim, '#c7c7c9', s * 0.146, 0, 0, 0.018, 0.052, r * 1.22, 0, 0, (i * PI) / 6)
+        bake(rim)
+        wheels.push({ wheel, rim, z })
+      }
+    bake(rigid)
+    bake(shell)
+    polish(shell)
   }
-  bake(rigid)
-  bake(shell)
-  polish(shell)
-  let bars = []
+  let dash,
+    bars = []
   let inside = group(frame),
     steering = group(inside, -0.398, h + 0.041, -0.726)
   if (!simple) {
@@ -442,7 +438,7 @@ export function carMesh(p, c, simple = false) {
         box(inside, trim, s * 0.628, h + 0.039, -0.812 + i * 0.021, 0.197, 0.012, 0.012)
     box(inside, '#434a61', 0, h - 0.098, -0.769, 1.742, 0.038, 0.018)
     box(inside, trim, 0, h + 0.071, -0.744, 0.287, 0.17, 0.061)
-    label(inside, 'SAGARA', 0, h + 0.073, -0.711, 0.244, 0.106, '#8bfff1', '#103c51')
+    dash = cockpit(inside, steering, h)
     box(inside, trim, -0.391, h + 0.064, -0.837, 0.459, 0.146, 0.132)
     for (let i = 0; i < 13; i++) {
       box(inside, '#34384a', -0.561 + i * 0.028, h + 0.083, -0.768, 0.017, 0.032, 0.007)
@@ -480,21 +476,22 @@ export function carMesh(p, c, simple = false) {
     shell.visible = !pov
     inside.visible = pov
     if (pov) bars.forEach((b, i) => (b.visible = i <= (Math.abs(c.speed) % 9) * 1.19 + 1))
-    steering.rotation.z = -steer * 1.6
+    steering.rotation.z = -steer * 0.93
     tail.color.set(brake ? '#ffb192' : '#ff273e')
     blinkers.forEach((b, j) => (b.visible = c.blink === j * 2 - 1 && t % 0.8 < 0.4))
     bar.forEach((b, j) =>
       b.material.color.set(t % 0.44 < 0.22 !== !!j ? (j ? '#239dff' : '#ff2042') : '#354a65'),
     )
     frame.rotation.z = -steer * 0.051 * clamp(Math.abs(c.speed) / 12)
-    frame.rotation.x = brake ? -0.017 : 0.005 * Math.sin(t * 9) * clamp(c.speed / 13)
+    frame.rotation.x = brake ? -0.017 : c.boosting ? 0.017 : 0.005 * Math.sin(t * 9) * clamp(c.speed / 13)
+    frame.position.y = 0.008 * Math.sin((c.travel || 0) * 1.73) * clamp(c.speed / 9)
     for (let { wheel, rim, z } of wheels) {
       if (z < 0) wheel.rotation.y = -steer * 0.36
       rim.rotation.x = -(c.travel || 0) / r
     }
   }
   setPose(0)
-  return { root, setPose, h, roof, shade }
+  return { root, setPose, h, roof, shade, dash }
 }
 
 // A compact open launch. Coordinates share the car frame, with the bow at -Z.

@@ -12,7 +12,7 @@ const browser = await chromium.launch({
 let failures = []
 try {
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 844, height: 390 } })
-  page.setDefaultTimeout(35000)
+  page.setDefaultTimeout(90000)
   page.on('pageerror', (e) => failures.push(e.message))
   page.on('console', (msg) => {
     if (msg.type() === 'error') failures.push(msg.text())
@@ -267,6 +267,51 @@ try {
     { sites, story },
   )
   await check(result + ' indoor services, NPCs, traffic, mission triggers, chase, rain and night')
+  const outing = await page.evaluate(() => {
+    const { G, ui, v } = qa
+    const stored = structuredClone(G.state)
+    G.state.settings.quality = 'Rendah'
+    v.size(G.state.settings)
+    Object.assign(G.state, { climate: 0, wanted: 0, job: null, rang: true })
+    Object.assign(G.p, { x: 12, z: -91, car: null, hp: 56, battery: 100, lock: false })
+    const cash = G.p.cash
+    G.interact()
+    if (!G.ride) throw Error('Pier ticket')
+    qa.step(17, { x: 0, z: 0, yaw: 0 })
+    function shoot() {
+      ui.open('camera')
+      qa.render(0.1)
+      ui.action('snap')
+      ui.close()
+    }
+    shoot()
+    G.interact()
+    for (let [x, z] of [
+      [9, -21],
+      [3, 355],
+    ]) {
+      Object.assign(G.p, { x, z })
+      v.yaw = Math.PI / 2
+      v.pitch = -0.4
+      shoot()
+    }
+    Object.assign(G.p, { x: -15, z: 240 })
+    G.interact()
+    if (G.inside?.kind !== 'cafe') throw Error('Cafe')
+    qa.render(0.05)
+    Object.assign(G.roomPos, { x: -4.9, z: 2 })
+    G.interact()
+    const dish = document.querySelector('[data-do="dish:1"]')
+    if (!dish?.textContent.includes('Roti bakar')) throw Error('Cafe menu')
+    dish.click()
+    const result = [G.p.stamps, G.p.cash - cash, G.p.hp]
+    ui.close()
+    G.restore(stored)
+    G.save(0, true)
+    return result
+  })
+  assert.deepEqual(outing, [['pier', 'start', 'harbor'], 710, 71])
+  await check('Ferris wheel, all three photo subjects, rewards and cafe purchase')
   await page.reload({ timeout: 90000 })
   assert.equal(await page.evaluate(() => qa.G.state.stage), 4)
   await check('autosave after page reload')

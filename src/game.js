@@ -1,3 +1,4 @@
+import { lapDuration, album } from './pier.js'
 import { tracks, upgradeSave, recordFrame, scoreDrift } from './racing.js'
 import {
   newGame,
@@ -55,6 +56,7 @@ export class Game {
     return tracks[this.state.track] || tracks.race
   }
   get target() {
+    if (this.ride) return null
     const g = this.state
     if (g.route) return g.route
     if (g.job) return g.job.kind === 'race' ? this.track.points[g.job.lap] : poi[g.job.to]
@@ -62,6 +64,11 @@ export class Game {
     return q && q.person === g.active ? poi[q.at] : null
   }
   get objective() {
+    if (this.ride)
+      return [
+        'Bianglala Teluk',
+        'Kamera HP • Sisa ' + Math.ceil(lapDuration - this.ride.elapsed) + ' detik',
+      ]
     const g = this.state,
       q = story[g.stage]
     if (g.route) return ['GPS', g.route.name || 'Pin pribadi']
@@ -78,6 +85,8 @@ export class Game {
   restore(s) {
     upgradeSave(s)
     this.drift = null
+    this.ride = null
+    for (const p of s.people) p.stamps ??= []
     this.state = s
     this.inside = null
     this.seat = null
@@ -171,7 +180,7 @@ export class Game {
     this.emit('resetView')
   }
   jump() {
-    if (!this.car && !this.y && !this.seat && !this.swim && !this.inside && !this.taxi) {
+    if (!this.ride && !this.car && !this.y && !this.seat && !this.swim && !this.inside && !this.taxi) {
       this.vy = 5.6
       this.crouch = false
       this.emit('fx', 'step')
@@ -179,6 +188,7 @@ export class Game {
   }
   switch() {
     if (
+      this.ride ||
       this.taxi ||
       this.inside ||
       this.state.wanted ||
@@ -218,6 +228,7 @@ export class Game {
   interactable() {
     let p = this.p,
       g = this.state
+    if (this.ride) return ['endRide', 'Turun di loket']
     if (this.taxi) return ['cancelTaxi', 'Turun taksi']
     if (this.seat) return ['stand', 'Berdiri']
     if (this.inside) {
@@ -233,6 +244,7 @@ export class Game {
     if (this.car) return ['exitCar', 'Keluar • ' + spec[this.car.type].name]
     let q = story[g.stage]
     if (s && s.id === q?.at && g.active === q.person) return ['story', q.verb, s]
+    if (s?.id === 'pier') return ['ride', 'Naik bianglala • $25']
     if (s?.inside) return ['enter', 'Masuk • ' + s.name, s]
     let c = this.nearCar()
     if (c) return ['car', 'Kemudikan ' + spec[c.type].name, c]
@@ -248,7 +260,7 @@ export class Game {
     let p = this.p,
       g = this.state,
       o = this.interactable()
-    if (vehicleOnly && !this.taxi && !this.inside && !this.seat) {
+    if (vehicleOnly && !this.ride && !this.taxi && !this.inside && !this.seat) {
       let c = this.nearCar()
       if (this.car && Math.abs(this.car.speed) < 2.2) o = ['exitCar']
       else if (!this.car && c) o = ['car', '', c]
@@ -256,6 +268,18 @@ export class Game {
     if (!o) return this.say(this.car ? 'Berhenti dulu' : 'Dekati kendaraan, pintu, bangku atau warga')
     let [kind, , obj] = o
     switch (kind) {
+      case 'ride':
+        if (g.wanted || g.job) return this.say('Selesaikan pengejaran atau pekerjaan dulu')
+        if (!this.pay(-25, 'Bianglala')) return
+        this.ride = { elapsed: 0 }
+        this.y = this.vy = this.pace = 0
+        this.crouch = false
+        this.emit('resetView')
+        this.say('Geser untuk melihat kota • Buka kamera HP di puncak')
+        break
+      case 'endRide':
+        this.endRide()
+        break
       case 'cancelTaxi':
         this.endTaxi()
         break
@@ -384,7 +408,24 @@ export class Game {
     this.emit('complete', q.name + '  +$' + q.pay)
     this.save(0, true)
   }
+  endRide() {
+    this.ride = null
+    this.emit('resetView')
+    this.say('Kembali di loket Bianglala Teluk')
+  }
+  stampPhoto(s) {
+    if (!s || !album.includes(s) || this.p.stamps.includes(s.id)) return false
+    this.p.stamps.push(s.id)
+    const count = this.p.stamps.length,
+      done = count === album.length
+    const bonus = done ? 500 : 125
+    this.pay(bonus, 'Album Teluk')
+    this.emit('complete', 'Album Teluk  ' + count + '/3  +$' + bonus)
+    if (done) this.news('Tiga sudut Sagara dalam foto karya ' + this.p.name + ' terbit di buletin kota.')
+    return true
+  }
   job(kind) {
+    if (this.ride) return this.say('Turun dari bianglala dulu')
     let g = this.state
     if (g.job) return this.say('Selesaikan kerjaan aktif dulu')
     const track = tracks[kind]
@@ -420,7 +461,16 @@ export class Game {
   callCar(id) {
     const c = this.state.cars[id],
       p = this.p
-    if (!c || c.owner !== p.id || this.car || this.inside || this.taxi || this.swim || this.state.wanted)
+    if (
+      !c ||
+      c.owner !== p.id ||
+      this.ride ||
+      this.car ||
+      this.inside ||
+      this.taxi ||
+      this.swim ||
+      this.state.wanted
+    )
       return this.say('Panggil saat berjalan kaki di luar dan aman.')
     let b = roadNode(p),
       a = Math.abs(b.x - p.x) > Math.abs(b.z - p.z) ? 0 : PI / 2
@@ -456,7 +506,16 @@ export class Game {
     let p = this.p,
       g = this.state,
       to = this.target
-    if (!to || this.car || this.inside || g.wanted || this.taxi || this.swim || g.job?.kind === 'race')
+    if (
+      !to ||
+      this.ride ||
+      this.car ||
+      this.inside ||
+      g.wanted ||
+      this.taxi ||
+      this.swim ||
+      g.job?.kind === 'race'
+    )
       return this.say('Pilih tujuan saat jalan kaki dan bebas patroli.')
     const path = route(p, to).slice(1, -1)
     if (!path.length || dist(p, to) < 25) return this.say('Tujuan sudah dekat')
@@ -523,7 +582,10 @@ export class Game {
     if (!c) this.drift = null
     this.braking = brake || (c && c.speed * z < 0)
     this.accident -= dt
-    if (this.taxi) {
+    if (this.ride) {
+      this.ride.elapsed += dt
+      if (this.ride.elapsed >= lapDuration) this.endRide()
+    } else if (this.taxi) {
       let b = this.taxi.way[0]
       if (!b) this.endTaxi()
       else {

@@ -12,11 +12,17 @@ Satuan koordinat berupa meter dengan utara di arah Z negatif. Daratan utama memb
 
 Seed menentukan tata kota, pohon dan detail bangunan. Merger geometri menyatukan bagian kaku per blok. Jarak kamera membatasi objek yang dirender. Indeks spasial berbasis sel 32 meter membatasi pemeriksaan tabrakan. Komponen langit dan air memakai GLSL. Penyimpanan geometri tetap di memori browser, tanpa streaming dunia dari server.
 
-Satu interior digunakan bergantian. Identitas pintu menetapkan jenis layanan. Karakter terdiri dari kelompok geometri dengan sendi bahu, siku, pinggul dan lutut. Controller pose mengubah sudut sendi, tinggi tubuh dan aksesori. Kendaraan memakai bagian badan, roda, setir dan lampu yang digerakkan secara terpisah.
+Satu denah interior dipakai bergantian. Saat pertama kali masuk, identitas pintu menentukan dekorasi, lampu, menu dan layanan yang dimuat. Kunjungan berikutnya menggunakan kembali objek yang sama. Karakter terdiri dari kelompok geometri dengan sendi bahu, siku, pinggul dan lutut. Controller pose mengubah sudut sendi, tinggi tubuh dan aksesori. Kendaraan memakai bagian badan, roda, setir dan lampu yang digerakkan secara terpisah.
+
+## Kamera dan grafis
+
+View memperbarui karakter, kendaraan, kamera, dan posisi kabin bianglala dari waktu simulasi. Lokasi panorama ditentukan oleh tinggi kamera selama putaran. Dua lokasi foto lain memakai jarak dan proyeksi pusat subjek ke bingkai kamera belakang. Pengujian ini tidak memeriksa penghalang di antara pemain dan subjek.
+
+Spion memakai kamera kedua di posisi mobil. Saat aspal basah atau saat kualitas Tinggi, kamera yang dicerminkan terhadap jalan membuat tekstur pantulan dengan resolusi terbatas. Permukaan yang memakainya disembunyikan selama pembaruan. Hasil render utama dan data kedalaman diproses di film.js untuk bayangan kontak, pijar, perubahan fokus dan warna. Mode Rendah melewati pass tambahan yang berat. Mode Auto menilai durasi frame untuk menyesuaikan resolusi dan beban efek.
 
 ## Penyimpanan
 
-Versi save pertama memakai kunci kaizo-sagara-v1-0 sampai kaizo-sagara-v1-3. Setiap slot memuat kedua profil, catatan dan foto, kendaraan, progres cerita, uang, properti, kondisi dunia, opsi dan pekerjaan aktif. Pembacaan menangani JSON rusak dan memeriksa struktur dasar. Pembatasan kuota dari browser memunculkan peringatan. Suara yang sedang diputar, kamera, animasi, rute taksi sementara, interior aktif, polisi individual dan NPC sementara tidak dimasukkan ke save.
+Versi save pertama memakai kunci kaizo-sagara-v1-0 sampai kaizo-sagara-v1-3. Setiap slot memuat kedua profil, catatan, foto dan cap Album Teluk, kendaraan, progres cerita, uang, properti, kondisi dunia, opsi dan pekerjaan aktif. Pembacaan menangani JSON rusak dan memeriksa struktur dasar. Pembatasan kuota dari browser memunculkan peringatan. Suara yang sedang diputar, kamera, animasi, rute taksi sementara, interior aktif, posisi kabin bianglala, polisi individual dan NPC sementara tidak dimasukkan ke save.
 
 ## Batas multiplayer
 

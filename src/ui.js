@@ -1,3 +1,4 @@
+import { subjectFor } from './pier.js'
 import { el, esc, put, icon, btn, line, row, hint, field, skyIcon, money } from './icons.js'
 import { appAction, renderApp, slider } from './apps.js'
 import { dist, clamp, clock, district, weather, sites, poi, story, spec, newGame } from './core.js'
@@ -142,7 +143,8 @@ export class UI {
     if (cam) {
       put(
         'cameraUI',
-        button('app:home', 'close', 'Tutup kamera') +
+        '<span id="subject"></span>' +
+          button('app:home', 'close', 'Tutup kamera') +
           btn('zoom', this.zoom + '×', '', 'orb') +
           btn('snap', '<span aria-label="Jepret"></span>', '', 'shutter') +
           (!G.car ? button('flip', 'flip', 'Balik kamera') : '') +
@@ -214,6 +216,7 @@ export class UI {
             'B  •  Merunduk     /     H  •  Klakson     /     L  •  Lampu',
             'Q dan R  •  Sein     /     T  •  Radio',
             'Shift / N / LB • Nitro saat gas. Di HP tahan tombol panah ganda. Geser mobil dengan rem tangan saat berbelok, lalu luruskan untuk bonus drift.',
+            'Bianglala • Pergi ke loket lewat Peta. Buka Kamera di puncak untuk menyelesaikan foto Album Teluk.',
             'Ponsel → Kerja • Pilih balapan. M di peta menandai motor pribadi.',
             'Perahu Arus • Cek ikon B di peta, dekati pantai dan naik seperti mobil.',
             'Sentuh • Tarik stik sampai tepi untuk lari. Saat menyetir, geser stik atau tahan pedal panah. Ketuk tombol kuning untuk interaksi.',
@@ -503,6 +506,10 @@ export class UI {
       d = G.target,
       v = this.view
     if (this.app) {
+      if (this.app === 'camera') {
+        const site = subjectFor(G, v, this.selfie)
+        put('subject', site ? (p.stamps.includes(site.id) ? '✓ ' : '+$125  •  ') + site.name : '')
+      }
       if (!p.battery) {
         this.close()
         G.say('Baterai habis • Isi di rumah atau mobil')
@@ -510,17 +517,20 @@ export class UI {
       return
     }
     if (this.panel) return
+    el('hud').classList.toggle('dash', !!(c && v.mode === 1 && c.type !== 4 && c.type !== 5))
     let [title, desc] = G.objective,
       o = G.interactable()
-    const phase = G.inside
-      ? 'INTERIOR'
-      : g.route
-        ? 'NAVIGASI'
-        : g.job
-          ? 'KONTRAK'
-          : g.stage === 4
-            ? 'SAGARA BAY'
-            : 'MISI CERITA  /  0' + (g.stage + 1)
+    const phase = G.ride
+      ? 'WISATA'
+      : G.inside
+        ? 'INTERIOR'
+        : g.route
+          ? 'NAVIGASI'
+          : g.job
+            ? 'KONTRAK'
+            : g.stage === 4
+              ? 'SAGARA BAY'
+              : 'MISI CERITA  /  0' + (g.stage + 1)
     put(
       'task',
       '<small>' +
@@ -564,7 +574,16 @@ export class UI {
     put(
       'speed',
       c
-        ? '<em>' +
+        ? '<div class="rpm"><i style="width:' +
+            Math.round(
+              Math.min(
+                1,
+                0.08 +
+                  (Math.abs(c.speed) > 54 ? 9 : Math.abs(c.speed) % 9) / 10 +
+                  0.07 * Number(!!c.boosting),
+              ) * 100,
+            ) +
+            '%"></i></div><em>' +
             (c.speed < -0.2 ? 'R' : Math.min(6, 1 + Math.floor(c.speed / 9))) +
             '</em> <b>' +
             String(Math.round(Math.abs(c.speed) * 3.6)).padStart(3, '0') +
@@ -599,13 +618,15 @@ export class UI {
     )
     put(
       'touch',
-      c
-        ? button('horn', 'volume', 'Klakson') +
+      G.ride
+        ? button('app:camera', 'camera', 'Foto panorama')
+        : c
+          ? button('horn', 'volume', 'Klakson') +
             (c.type === 4 ? '' : press('KeyN', 'boost', 'Nitro')) +
             press('Space', 'stop', 'Rem tangan') +
             press('KeyS', 'down', 'Rem atau mundur', true) +
             press('KeyW', 'up', 'Gas', true)
-        : button('crouch', 'step', 'Merunduk') +
+          : button('crouch', 'step', 'Merunduk') +
             button('jump', 'jump', 'Lompat') +
             button('vehicle', 'car', 'Naik kendaraan'),
     )

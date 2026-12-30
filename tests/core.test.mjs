@@ -20,6 +20,7 @@ import {
   race,
   dist,
 } from '../src/core.js'
+import { album, lapDuration } from '../src/pier.js'
 import { Game, readSlot } from '../src/game.js'
 globalThis.localStorage = (() => {
   let a = {}
@@ -294,4 +295,55 @@ test('clean drift pays and crash cancels bonus', () => {
   slide()
   scoreDrift(g, { ...car, speed: 11 }, 0.7, false, false)
   assert.ok(g.p.cash > cash)
+})
+
+test('wheel admission, early exit, fixed position and full orbit', () => {
+  const g = setup()
+  Object.assign(g.p, grid(poi.pier.x, poi.pier.z))
+  g.interact()
+  assert.ok(g.ride)
+  assert.equal(g.p.cash, 1225)
+  g.advance(1, { z: 1 })
+  assert.equal(dist(g.p, poi.pier), 0)
+  g.switch()
+  assert.equal(g.p.id, 0)
+  g.interact()
+  assert.equal(g.ride, null)
+  g.interact()
+  assert.ok(g.ride)
+  g.advance(lapDuration + 0.1)
+  assert.equal(g.ride, null)
+  assert.equal(g.p.cash, 1200)
+})
+test('wheel denies active pursuit and insufficient cash without a debit', () => {
+  const g = setup()
+  Object.assign(g.p, grid(poi.pier.x, poi.pier.z))
+  g.state.wanted = 1
+  g.interact()
+  assert.equal(g.ride, null)
+  assert.equal(g.p.cash, 1250)
+  g.state.wanted = 0
+  g.p.cash = 24
+  g.interact()
+  assert.equal(g.ride, null)
+  assert.equal(g.p.cash, 24)
+})
+test('album pays each stamp once per actor and survives slot restore', () => {
+  const g = setup()
+  assert.equal(g.stampPhoto(null), false)
+  for (const item of album) {
+    assert.equal(g.stampPhoto(item), true)
+    assert.equal(g.stampPhoto(item), false)
+  }
+  assert.equal(g.p.cash, 2000)
+  assert.equal(g.save(2), true)
+  g.restore(readSlot(2))
+  assert.deepEqual(
+    g.p.stamps,
+    album.map((o) => o.id),
+  )
+  assert.equal(g.stampPhoto(album[0]), false)
+  g.switch()
+  assert.deepEqual(g.p.stamps, [])
+  assert.equal(g.stampPhoto(album[0]), true)
 })

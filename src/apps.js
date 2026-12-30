@@ -1,3 +1,5 @@
+import { dishPrices, menuFor } from './room.js'
+import { album, subjectFor } from './pier.js'
 import { tracks } from './racing.js'
 import { miniApp, miniAction } from './handset.js'
 import { el, esc, put, icon, btn, line, row, hint, field, skyIcon, money } from './icons.js'
@@ -93,6 +95,12 @@ export function renderApp(u) {
     title = titles[k] || k
   let v = icon(skyIcon(g), 28),
     conditions = weather[g.climate] + ' • ' + [29, 27, 25, 23, 24][g.climate] + '°C'
+  const specials = () =>
+    menuFor(G.inside)
+      .map((name, j) =>
+        line('dish:' + j, name + ' • +' + dishPrices[j] + ' HP', 'heart', money(dishPrices[j])),
+      )
+      .join('')
   const info = () => '<div class="big">' + money(p.cash) + '</div>' + hint('Uang tunai • ' + p.name)
   switch (k) {
     case 'home':
@@ -263,6 +271,7 @@ export function renderApp(u) {
     case 'shop':
       h =
         info() +
+        specials() +
         line('snack', 'Nasi bungkus • +30 HP', 'heart', '$30') +
         line('kit', 'P3K • Simpan di tas', 'bag', '$55') +
         line('armor', 'Pelindung • +50', 'armor', '$100') +
@@ -333,7 +342,22 @@ export function renderApp(u) {
                   ),
               )
               .join('')) +
-        hint('Koleksi • ' + g.found.length + ' dari 6 koin teluk')
+        hint('Koleksi • ' + g.found.length + ' dari 6 koin teluk') +
+        '<h3>Album Teluk • ' +
+        p.stamps.length +
+        '/3</h3>' +
+        hint('Foto tiap lokasi sekali untuk $125. Lengkapi seri untuk bonus $375.') +
+        album
+          .map(
+            (o) =>
+              line(
+                'go:' + o.id,
+                o.name,
+                p.stamps.includes(o.id) ? 'ok' : 'camera',
+                p.stamps.includes(o.id) ? 'Selesai' : 'GPS',
+              ) + hint(o.hint),
+          )
+          .join('')
       break
     case 'garage': {
       h =
@@ -429,6 +453,7 @@ export function renderApp(u) {
       break
     case 'cafe':
       h =
+        specials() +
         line('snack', 'Nasi bungkus • +30 HP', 'heart', '$30') +
         line('job:delivery', 'Kerja kurir', 'package')
       break
@@ -549,13 +574,14 @@ export function appAction(u, k, a) {
       p.photos.splice(i, 1)
       break
     case 'snap': {
+      const subject = subjectFor(G, u.view, u.selfie)
       if (p.photos.length === 6) p.photos.pop()
       p.photos.unshift({
-        where: district(p) + ' • ' + clock(g.time),
+        where: (subject?.name || district(p)) + ' • ' + clock(g.time),
         img: u.view.capture(),
         key: p.id + '-' + Date.now(),
       })
-      G.say('Foto tersimpan di Galeri')
+      if (!G.stampPhoto(subject)) G.say('Foto tersimpan di Galeri')
       G.emit('fx', 'click')
       G.save(0, true)
       break
@@ -597,6 +623,17 @@ export function appAction(u, k, a) {
         G.say('P3K di tas • ' + p.kit)
       }
       break
+    case 'dish': {
+      const dish = menuFor(G.inside)[i],
+        price = dishPrices[i]
+      if (!dish || !Number.isInteger(i) || !price) break
+      if (p.hp >= 100) G.say('HP penuh')
+      else if (G.pay(-price, dish)) {
+        p.hp = clamp(p.hp + price, 0, 100)
+        G.say(dish + ' • HP ' + Math.ceil(p.hp))
+      }
+      break
+    }
     case 'snack':
     case 'doctor':
       if (p.hp >= 100) G.say('HP penuh')

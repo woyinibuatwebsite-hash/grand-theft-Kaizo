@@ -1,3 +1,6 @@
+import { drivingEffects } from './motion.js'
+import { vehicleWeather } from './coupe.js'
+import { film } from './film.js'
 import { replayFrame } from './racing.js'
 import { T, V, place, group, model, glow, dispose, box } from './art.js'
 import { clamp, move, dist, mix, turn, PI, sites, story } from './core.js'
@@ -11,23 +14,26 @@ export class View {
     this.node = node
     this.renderer = new T.WebGLRenderer({
       canvas: node,
-      antialias: true,
+      antialias: false,
       powerPreference: 'high-performance',
       preserveDrawingBuffer: true,
     })
     let r = this.renderer
     r.shadowMap.type = T.PCFShadowMap
     r.shadowMap.enabled = true
+    this.film = film(r)
     this.scene = new T.Scene()
     this.cam = new T.PerspectiveCamera(62, 1, 0.045, 1430)
     this.room = roomScene()
     this.world = buildCoast(this.scene)
     this.sky = skyWorld(this.scene)
+    this.world.street.prepare(this.scene)
+    this.effects = drivingEffects(this.scene)
     this.people = citizens(this.scene, this.world)
     this.cars = new Map()
     this.humans = new Map()
     this.yaw = -0.091
-    this.pitch = 0.12
+    this.pitch = 0.055
     this.mode = 0
     this.aim = 0
     this.fps = 60
@@ -36,7 +42,7 @@ export class View {
     this.scene.add(this.sunlight, this.sunlight.target)
     this.ambient = new T.PointLight('#ffb570', 0, 24, 1.3)
     this.scene.add(this.ambient)
-    this.suri = person(this.scene, 2, 5, true)
+    this.suri = person(this.scene, 2, 5)
     this.ghost = group(this.scene)
     const ghostPaint = new T.MeshBasicMaterial({
       color: 0x52faff,
@@ -70,14 +76,14 @@ export class View {
         r.rotation.x = PI / 2
         return r
       })
-    this.scale = innerWidth < 900 ? 0.89 : 1
+    this.scale = Math.min(devicePixelRatio, innerWidth < 900 ? 1.17 : 1.25)
     this.low = false
     this.samples = []
     this.GoalPos = V()
   }
   reset(g) {
-    this.yaw = g.here.a || 0
-    this.pitch = g.car ? 0.194 : 0.126
+    this.yaw = g.ride ? -1.04 : g.here.a || 0
+    this.pitch = g.ride ? 0.255 : g.car ? 0.159 : 0.065
     this.mode = 0
     this.lastLook = -2
   }
@@ -111,12 +117,16 @@ export class View {
   }
   adaptive(dt, settings) {
     if (settings.quality !== 'Auto' || document.hidden || dt <= 0) return
-    this.samples.push(dt)
-    if (this.samples.length >= 45) {
-      let fps = 45 / this.samples.reduce((a, v) => a + v)
+    // React early to sustained stalls without treating one shader compilation as a slow device.
+    this.samples.push(Math.min(dt, 0.18))
+    const stalls =
+      this.samples.length >= 12 && this.samples.slice(-12).filter((t) => t > 0.074).length >= 10
+    if (stalls || this.samples.length >= 45) {
+      let fps = this.samples.length / this.samples.reduce((a, v) => a + v)
       this.fps = Math.round(fps)
       let old = this.scale
-      if (fps < Math.min(30, settings.limit * 0.82)) this.scale = Math.max(0.58, this.scale - 0.1125)
+      if (stalls) this.scale = Math.max(0.58, Math.min(0.78, this.scale - 0.14))
+      else if (fps < Math.min(30, settings.limit * 0.82)) this.scale = Math.max(0.58, this.scale - 0.1125)
       else if (fps > settings.limit * 0.91)
         this.scale = Math.min(innerWidth < 900 ? 1.33 : 1.13, this.scale + 0.052)
       if (old !== this.scale) this.size(settings)
@@ -170,11 +180,13 @@ export class View {
       caller = sceneTalk && story[s.stage]?.speaker === 'Suri'
     let pov = (this.mode === 1 || photo) && !selfie && !sceneTalk
     let sceneNow = inside ? room : scene
+    if (inside) room.userData.visit(inside)
     if (driving && t - this.lastLook > 1.15 && Math.abs(driving.speed) > 1 && !photo) {
       this.yaw += turn(this.yaw, driving.a) * clamp(dt * (g.taxi ? 6 : 3.75))
-      this.pitch = mix(this.pitch, 0.182, clamp(dt * 1.77))
+      this.pitch = mix(this.pitch, 0.156, clamp(dt * 1.77))
     }
     if (!inside) this.syncCars(g, pov, dt)
+    if (g.ride) this.world.wheel.update(t, g.ride)
     for (let q of s.people) {
       let current = q === p,
         m = this.humans.get(q.id)
@@ -189,9 +201,15 @@ export class View {
       m.root.visible = current ? !driving && !pov && !caller : q.car == null && dist(q, p) < 70
       if (!m.root.visible) continue
       let o = current ? h : q
-      let height = inside && current ? 0.024 : 0.12
+      let height = inside && current ? 0.024 : Math.abs(o.x) < 7.7 || o.x > 16.5 ? 0.006 : 0.119
       m.root.position.set(o.x, height + (current ? (g.swim ? -0.96 : g.y) : 0), o.z)
       m.root.rotation.y = -o.a
+      if (g.ride && current) {
+        const cabin = this.world.wheel.cabin
+        m.root.visible = !pov
+        m.root.position.copy(cabin.localToWorld(V(0, -1.112, 0.04)))
+        m.root.rotation.y = -this.yaw
+      }
       if (current) m.pose(g.walk, g.pace, g.y > 0.07 && !g.swim, g.crouch, !!ui.app, g.swim, !!g.seat)
       else m.pose(t, 0)
     }
@@ -199,11 +217,11 @@ export class View {
     let a = cinema ? this.yaw + 0.38 * t : this.yaw,
       tilt = cinema ? 0.29 + 0.114 * Math.sin(t) : this.pitch
     let bike = driving?.type === 5
-    let r = driving ? (cinema ? 10 : bike ? 4.98 : 6.38) : cinema ? 4.13 : inside ? 2.73 : 4.47
+    let r = driving ? (cinema ? 10 : bike ? 4.98 : 6.38) : cinema ? 4.13 : inside ? 2.73 : 3.7
     if (mobileVert) r *= driving ? 1.23 : 1.12
     let centerY = driving
       ? 1.23
-      : 1.47 + g.y * 0.63 - (g.swim ? 0.92 : 0) - (g.crouch ? 0.29 : 0) - (g.seat ? 0.32 : 0)
+      : 1.325 + g.y * 0.63 - (g.swim ? 0.92 : 0) - (g.crouch ? 0.29 : 0) - (g.seat ? 0.32 : 0)
     if (selfie) {
       a = h.a + PI
       r = 1.02
@@ -254,6 +272,25 @@ export class View {
       cam.position.copy(end || V(h.x, centerY + 0.41, h.z + 0.04))
       cam.lookAt(focus.x, centerY, focus.z)
     }
+    if (g.ride) {
+      const cab = this.world.wheel.cabin.localToWorld(V(0, 0.438, 0))
+      const phi = cinema ? a : this.yaw
+      if (pov) {
+        const to = move(cab, phi, 3)
+        cam.position.copy(cab)
+        cam.lookAt(to.x, cab.y - 3 * Math.tan(tilt), to.z)
+      } else if (selfie) {
+        const pos = move(cab, this.yaw, 0.854)
+        cam.position.set(pos.x, cab.y + 0.11, pos.z)
+        cam.lookAt(cab.x, cab.y - 0.082, cab.z)
+      } else {
+        const pos = move(cab, phi, cinema ? -8.51 : -4.47)
+        cam.position.set(pos.x, cab.y + 4 * Math.tan(tilt), pos.z)
+        cam.lookAt(cab.x, cab.y - 0.39, cab.z)
+      }
+    }
+    let mood
+    cam.updateMatrixWorld()
     if (!inside) {
       const dest = story[s.stage],
         at = sites.find((o) => o.id === dest?.at)
@@ -262,7 +299,7 @@ export class View {
         let a = this.suri.root
         a.position.set(at.x, 0.12, at.z - 1.48)
         a.rotation.y = Math.atan2(a.position.x - p.x, a.position.z - p.z)
-        this.suri.pose(t, 0, false, false, ui.panel !== 'story')
+        this.suri.pose(t + (sceneTalk ? performance.now() * 0.001 : 0), 0, false, false, sceneTalk)
       }
       this.jets.visible = !!car?.boosting && !pov
       if (this.jets.visible) {
@@ -291,9 +328,11 @@ export class View {
         const prev = g.track.points[s.job.lap - 1]
         this.gate.rotation.y = Math.abs(prev.x - g.target.x) > Math.abs(prev.z - g.target.z) ? PI / 2 : 0
       }
-      let { night, wet } = this.sky.update(p, s.time, t, s.climate, dt, cam)
+      mood = this.sky.update(p, s.time, t, s.climate, dt, cam)
+      const { night, wet } = mood
+      vehicleWeather(mood)
       g.wet = wet
-      this.world.update(p, t, night, wet, this.low, s.found)
+      this.world.update(p, t, night, wet, this.low, s.found, mood.sunset, g.ride)
       let lamp = this.sunlight,
         lit = driving && (night > 0.26 || driving.lights)
       lamp.intensity = lit ? 188 : 0
@@ -315,7 +354,25 @@ export class View {
         this.hint.position.y = 2.42 + 0.16 * Math.sin(t * 2.4)
       }
     }
-    renderer.render(sceneNow, cam)
+    if (!inside) {
+      this.effects.update(g, dt, this.low)
+      if (pov && driving) {
+        const model = this.cars.get(driving.id)
+        if (model?.dash) {
+          model.dash.mirror.visible = !this.low
+          model.dash.show(g, model.root, scene, renderer, this.low)
+        }
+      }
+    }
+    if (!inside) this.world.street.reflect(renderer, scene, cam, mood, t, settings.quality, this.low)
+    this.film.render(
+      sceneNow,
+      cam,
+      mood,
+      this.low,
+      car?.boosting ? 0.88 : clamp((Math.abs(car?.speed || 0) - 26) / 50),
+      sceneTalk ? 1.5 : selfie ? 1.08 : 0,
+    )
   }
   capture() {
     let c = document.createElement('canvas')

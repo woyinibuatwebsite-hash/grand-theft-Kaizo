@@ -206,7 +206,7 @@ export function profile(id) {
   }
 }
 export function newGame() {
-  let cars = [playerCar(0, 0, 6.05, 54.35, 0, 0, -0.065), playerCar(1, 2, -294, 51, 3, 1, PI)]
+  let cars = [playerCar(0, 0, 6.52, 53.42, 0, 0, -0.043), playerCar(1, 2, -294, 51, 3, 1, PI)]
   for (let i = 0; i < 18; i++)
     cars.push(
       playerCar(

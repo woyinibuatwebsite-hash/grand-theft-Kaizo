@@ -9,7 +9,7 @@ export function drawMap(c, g, yaw, big = false) {
     h = c.height,
     p = g.p,
     goal = g.target
-  const k = big ? Math.min(w / 570, h / 930) : w / (g.car ? 217 : 156)
+  const k = big ? Math.min(w / 570, h / 930) : w / (g.car ? 251 : 197)
   const origin = big ? { x: -193, z: 0 } : p
   const x = (n) => (n - origin.x) * k + w / 2,
     y = (n) => (n - origin.z) * k + h / 2
@@ -17,11 +17,11 @@ export function drawMap(c, g, yaw, big = false) {
     ctx.fillStyle = fill
     ctx.fillRect(x(a), y(b), d * k, e * k)
   }
-  ctx.fillStyle = '#185870'
+  ctx.fillStyle = '#174b62'
   ctx.fillRect(0, 0, w, h)
   let land = '#2d3443',
     green = '#2c514a',
-    road = '#738091'
+    road = '#8899a7'
   for (let [a, b, d, e] of points) {
     rect(a, b, d, e, land)
     rect(a, b, 130, e, green)
@@ -31,6 +31,24 @@ export function drawMap(c, g, yaw, big = false) {
   for (let n of Z) rect(-387, n - 7.8, 391, 15.6, road)
   for (let b of g.world.solids)
     if (b.w > 5 && b.d > 4) rect(b.x - b.w, b.z - b.d, 2 * b.w, 2 * b.d, '#1b2333')
+  if (!big) {
+    for (let n of X) rect(n - 0.39, -389, 0.78, 778, '#2e3b54')
+    for (let n of Z) rect(-387, n - 0.39, 391, 0.78, '#2e3b54')
+    for (const n of g.people.traffic)
+      if (dist(n, p) < 137) rect(n.x - 1.81, n.z - 1.81, 3.63, 3.63, '#263042')
+    for (let n of Z) for (let j = -40; j <= 42; j += 8) rect(14.1, n + j, 1.71, 2.08, '#0f362d')
+    rect(22, -83, 17, 11, '#5e514b')
+    rect(17, -77, 17, 2.01, '#d1ad82')
+    const fade = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.498)
+    fade.addColorStop(0, '#a9fff945')
+    fade.addColorStop(1, '#a9fff900')
+    ctx.beginPath()
+    ctx.moveTo(w / 2, h / 2)
+    ctx.arc(w / 2, h / 2, w * 0.5, yaw - 2.23, yaw - 0.91)
+    ctx.closePath()
+    ctx.fillStyle = fade
+    ctx.fill()
+  }
   function dot(p, r, color, edge = '#182232', t = '') {
     ctx.fillStyle = color
     ctx.strokeStyle = edge
@@ -73,11 +91,17 @@ export function drawMap(c, g, yaw, big = false) {
       ctx.fillText(district({ x: xx, z: zz }).toUpperCase(), x(xx), y(zz))
   }
   for (let s of sites)
-    if (big || dist(s, p) < 74)
+    if (big || dist(s, p) < (g.car ? 114 : 96))
       dot(
         s,
-        big ? 11 : 8,
-        '#ebf4ed',
+        big ? 11 : 12,
+        s.kind === 'race'
+          ? '#ff6478'
+          : s.kind === 'home'
+            ? '#9ae5ff'
+            : s.kind === 'garage'
+              ? '#ffac64'
+              : '#ebf4ed',
         '#354357',
         { home: 'H', garage: 'G', clinic: '+', race: 'R', biz: '$', flat: 'H' }[s.kind] || '•',
       )

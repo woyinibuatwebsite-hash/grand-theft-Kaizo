@@ -59,7 +59,7 @@ function boot() {
     let dt = Math.min(0.09, delta),
       inp = sample(dt)
     sound.tick(G, v.yaw, ui.paused)
-    if (ui.paused && lastPanel === ui.panel && !redraw) return
+    if (ui.paused && lastPanel === ui.panel && !redraw && ui.panel !== 'story') return
     if (!ui.paused) {
       step(dt, inp)
       v.adaptive(delta, s)

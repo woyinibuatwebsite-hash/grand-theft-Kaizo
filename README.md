@@ -4,6 +4,16 @@ Nara bekerja sebagai kurir. Sore itu, Suri memanggilnya ke Kios Ombak dan menyer
 
 **Prototipe 3D pemain tunggal** dengan antarmuka bahasa Indonesia. Seluruh karakter, lokasi, cerita, dan model dibuat untuk dunia Sagara Bay. Game menggunakan Three.js dan WebGL 2 dengan gaya visual low-poly.
 
+[Main di browser](https://grand-theft-kaizo.vercel.app/)
+
+## Tur baru di Sagara Bay
+
+- **Jalan Laguna saat senja.** Dari titik awal, lihat ke kanan untuk melihat matahari di atas laut. Jalan kaki menuju Kios Ombak melewati lampu gantung, hotel, deretan toko dan pepohonan. Untuk menguji pantulan gedung di permukaan basah, pilih **Jeda → Pengaturan**, ubah **Grafis** ke **Tinggi**, **Jam kota** ke sekitar 19.00 dan **Cuaca** ke **Badai**. Kembalikan cuaca ke Otomatis untuk melanjutkan siklusnya.
+- **Kabin Kestrel GT.** Masuk ke mobil merah lalu tekan C sekali atau ketuk tombol kamera. Peta di dasbor mengikuti arah mobil, panel menunjukkan gigi dan kecepatan, dan spion menampilkan jalan di belakang. Garis panah kuning di jalan mengikuti rute aktif. Mode Rendah mengurangi beban dengan mematikan spion, pantulan langsung dan sebagian efek layar.
+- **Album Teluk.** Buka **Ponsel → Kerja**, gulir ke Album Teluk dan pilih tujuan untuk GPS. Bidik papan OMBAK dari trotoar, panorama dari bianglala dan bagian merah mercusuar dari pasir. Gunakan kamera belakang di ponsel dan tunggu nama objek tampil sebelum memotret. Tiap foto unik memberi $125 dan seri lengkap memberi tambahan $375. Cap disimpan per tokoh, termasuk setelah foto terhapus dari galeri.
+- **Bianglala Teluk.** Dekati loket sambil berjalan kaki saat bebas dari pengejaran dan pekerjaan. Tekan F atau ketuk tombol naik. Tiket seharga $25 berlaku satu putaran 36 detik. Pemandangan memenuhi syarat foto saat kamera berada di atas 20 meter. Pilih aksi turun untuk kembali lebih awal. Save di tengah putaran dilanjutkan dari loket.
+- **Makan di kota.** Datangi konter di Kios Ombak atau Kedai Surya. Hidangan pada papan menu dijual seharga $10, $15 atau $25 dan memulihkan HP sesuai harga. Saat HP penuh, uang tetap utuh.
+
 ## Langsung main
 
 1. Unduh arsip proyek, ekstrak, lalu buka **index.html** di browser dengan WebGL 2. File itu sudah memuat game, model prosedural, font, ikon, dan musik.
@@ -41,7 +51,7 @@ Pemetaan dasar gamepad memakai stik kiri untuk bergerak, stik kanan untuk kamera
 ## Menjelajah teluk
 
 - **Peta** menampilkan 21 tujuan, lima jembatan, lokasi kendaraan, dan enam koin. Pilih tujuan di daftar atau ketuk daratan. Pilih **Ikuti misi** untuk memulihkan jalur cerita. Jarak di HUD adalah jarak lurus. Garis peta mengikuti jaringan jalan dan menghubungkan ruas terakhir ke tujuan.
-- **Kendaraan** mencakup Kestrel GT, Luma SX, dan Batu 4×4. Panggil kendaraan milikmu lewat Garasi saat berjalan kaki di tempat aman. Servis dan isi ulang di bengkel lebih murah daripada lewat HP. Kendaraan tanpa pemilik yang diambil dari jalan dapat memicu pengejaran.
+- **Kendaraan** mencakup Kestrel GT, Luma SX, Batu 4×4 dan motor Raiden R7. Panggil kendaraan milikmu lewat Garasi saat berjalan kaki di tempat aman. Servis dan isi ulang di bengkel lebih murah daripada lewat HP. Kendaraan tanpa pemilik yang diambil dari jalan dapat memicu pengejaran.
 - **Perahu** terlihat sebagai tanda B di peta. Di titik Perahu Arus, berjalan ke tepi air dan naik seperti ke mobil. Gunakan gas dan kemudi untuk menjelajah sepanjang pantai timur. Berhenti lalu turun untuk berenang.
 - **Cerita** punya empat tahap dan dua akhir. Pergantian tokoh perlu dilakukan di luar gedung saat aman dan berhenti. Saat dikejar, jauhkan diri dari patroli sampai penghitung lolos selesai. Jika tertangkap, kamu kembali ke kantor kota dan kena denda terbatas pada uang tunai yang tersedia.
 - **Kerja** menawarkan paket kurir dan Sprint Teluk. Bawa mobil ke titik start sprint, berhenti, lalu pilih aksi. Lewati enam gerbang dalam 90 detik. Koin, kurir dan balapan menambah uang profil aktif.
@@ -76,7 +86,9 @@ Untuk uji browser, set variabel lingkungan CHROME_PATH ke lokasi berkas Chromium
 | build.mjs dan package-lock.json | Pemaketan esbuild, penyematan aset dan versi dependensi |
 | src/main.js, session.js, input.js | Loop permainan, simulasi 60 langkah per detik dan input |
 | src/core.js, game.js | Aturan, misi, posisi tujuan, transaksi dan save |
-| src/art.js, models.js | Model karakter dan kendaraan, geometri, material serta animasi |
+| src/art.js, models.js, wardrobe.js, coupe.js | Model karakter dan kendaraan, geometri, material serta animasi |
+| src/boulevard.js, street.js, film.js | Arsitektur pesisir, pantulan jalan, pengolahan cahaya dan kedalaman |
+| src/motion.js, pier.js, racing.js | Dasbor, jejak ban, arah GPS, bianglala, sasaran foto dan balapan |
 | src/coast.js, sky.js, room.js | Kota, shader cuaca, laut, pencahayaan, interior dan tabrakan |
 | src/citizens.js, view.js | NPC, lalu lintas, patroli dan kamera |
 | src/ui.js, ui.css, shell.html, icons.js | HUD, kontrol dan menu |
@@ -87,11 +99,11 @@ Untuk uji browser, set variabel lingkungan CHROME_PATH ke lokasi berkas Chromium
 
 ## Ruang lingkup rilis
 
-**Sudah dapat dimainkan** — dua tokoh dengan uang, pesan, pakaian, kendaraan, dan properti terpisah. Cerita dan reputasi hubungan dibagi. Kota pesisir memiliki 13 pintu yang dapat dimasuki, mobil dan perahu, lalu lintas, polisi hingga lima tingkat, siklus 24 jam, lima kondisi cuaca, dan aktivitas yang membayar hadiah.
+**Sudah dapat dimainkan** — dua tokoh dengan uang, pesan, pakaian, kendaraan, dan properti terpisah. Cerita dan reputasi hubungan dibagi. Kota pesisir memiliki 13 pintu yang dapat dimasuki, mobil, motor dan perahu, lalu lintas, polisi hingga lima tingkat, siklus 24 jam, lima kondisi cuaca, dan aktivitas yang membayar hadiah.
 
-**Masih disederhanakan** — seluruh interior memakai denah dasar yang sama dengan layanan berbeda. NPC mengikuti rutinitas lokal, berhenti, merespons cuaca dan bisa diajak bicara. AI lalu lintas berjalan di lajur tetap. Patroli dapat mengejar dan menangkap pemain. Fisika mobil memakai gerak arcade, traksi, inersia, rem, kerusakan berbasis angka, dan deteksi tabrakan sederhana. Beberapa dekorasi bisa ditembus. Cuaca dan air memakai shader. Pegunungan dan gedung jauh menjadi latar. Ponsel punya 16 ikon utama dan fitur tambahan, percakapan teks terprogram, satu lagu dan simulasi layanan lokal. Foto serta transaksi tidak pernah dikirim ke internet.
+**Masih disederhanakan** — seluruh interior memakai denah dasar yang sama dengan dekorasi dan layanan berbeda. NPC mengikuti rutinitas lokal, berhenti, merespons cuaca dan bisa diajak bicara. AI lalu lintas berjalan di lajur tetap. Patroli dapat mengejar dan menangkap pemain. Fisika mobil memakai gerak arcade, traksi, inersia, rem, kerusakan berbasis angka, dan deteksi tabrakan sederhana. Beberapa dekorasi bisa ditembus. Cuaca dan air memakai shader. Pegunungan dan gedung jauh menjadi latar. Ponsel punya 16 ikon utama dan fitur tambahan, percakapan teks terprogram, satu lagu dan simulasi layanan lokal. Foto serta transaksi tidak pernah dikirim ke internet.
 
-**Belum diimplementasikan** — skala produksi AAA atau UE5, ragdoll, motion capture, lip sync, deformasi kendaraan, motor, pesawat yang bisa dikendarai, persenjataan dan pertempuran, semua distrik dan seluruh 60 fitur ponsel dalam spesifikasi, aplikasi video, suara dialog, dan jaringan multiplayer. Tidak ada server permainan atau anti-cheat. [Catatan arsitektur](docs/ARCHITECTURE.md) menjelaskan pemisahan sesi lokal dan pekerjaan yang masih diperlukan.
+**Belum diimplementasikan** — skala produksi AAA atau UE5, ragdoll, motion capture, lip sync, deformasi kendaraan, pesawat yang bisa dikendarai, persenjataan dan pertempuran, semua distrik dan seluruh 60 fitur ponsel dalam spesifikasi, aplikasi video, suara dialog, dan jaringan multiplayer. Tidak ada server permainan atau anti-cheat. [Catatan arsitektur](docs/ARCHITECTURE.md) menjelaskan pemisahan sesi lokal dan pekerjaan yang masih diperlukan.
 
 ## Update Raiden
 

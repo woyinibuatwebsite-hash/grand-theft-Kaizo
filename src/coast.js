@@ -1,3 +1,6 @@
+import { pierWheel } from './pier.js'
+import { surfaces, streetDetails } from './street.js'
+import { promenade, towers, cabanas } from './boulevard.js'
 import {
   T,
   group,
@@ -42,6 +45,7 @@ const signs = [
 const pop = ['#ef615e', '#0d8d99', '#2c3454', '#db6282', '#e79041', '#38788d']
 const leafs = ['#277655', '#2e9a68', '#488752', '#277355', '#52a352', '#25675a']
 export function buildCoast(scene) {
+  const bayLife = promenade()
   const root = group(scene),
     rand = rng(2967),
     pick = (a) => a[(rand() * a.length) | 0],
@@ -51,8 +55,8 @@ export function buildCoast(scene) {
     lamps = [],
     signals = [],
     sails = []
-  const asphalt = grain('#424353', 10),
-    pave = grain('#c8bcae', 3, 5),
+  const street = surfaces(),
+    { asphalt, pave } = street,
     sand = grain('#ffe0af', 4),
     lawn = grain('#76a36c', 4)
   let facade = []
@@ -114,45 +118,9 @@ export function buildCoast(scene) {
     let a = rand() * 6,
       dx = Math.sin(a) * 0.63,
       dz = Math.cos(a) * 0.63
-    let p = group(g, x, 0, z)
-    rod(p, '#936047', [0, 0, 0], [dx * 0.29, h * 0.48, dz * 0.29], h * 0.038, h * 0.026)
-    rod(p, '#ac7151', [dx * 0.29, h * 0.48, dz * 0.29], [dx, h, dz], h * 0.026, h * 0.017)
-    for (let i = 0; i < 7; i++)
-      cyl(
-        p,
-        i % 2 ? '#694a3a' : '#81583f',
-        dx * (0.45 + (0.55 * i) / 7),
-        h * (0.63 + i * 0.052),
-        dz * (0.45 + (0.55 * i) / 7),
-        h * (0.026 - i * 0.0009),
-        0.089,
-        h * 0.019,
-        6,
-      )
-    for (let j = 0; j < 12; j++) {
-      let b = a + j * 2.39,
-        r = h * (0.31 + rand() * 0.176),
-        up = (j % 4) * 0.076,
-        verts = []
-      let pt = (f, k, y) => [
-        dx + r * f * Math.cos(b) + Math.sin(b) * k,
-        h + h * ((up + 0.18) * f - 0.38 * f * f + y),
-        dz + r * f * Math.sin(b) - Math.cos(b) * k,
-      ]
-      for (let s of [-1, 1])
-        for (let i = 0; i < 7; i++) {
-          let f = i / 7,
-            e = (i + 1) / 7,
-            w = (q) => s * Math.sin(q * PI) ** 0.55 * h * 0.052
-          let a = pt(f, 0, 0),
-            b = pt(e, 0, 0),
-            c = pt(f + 0.077, w(f), -0.045),
-            d = pt(e + 0.05, w(e), -0.053)
-          verts.push(a, b, d, a, d, c)
-        }
-      polygon(p, pick(leafs), verts)
-    }
-    oval(p, '#555c39', dx, h - 0.12, dz, 0.32, 0.51, 0.32, 6)
+    // Preserve the district seed so the existing blocks and doors stay in place.
+    for (let k = 0; k < 24; k++) rand()
+    bayLife.palm(g, x, z, h, dx, dz)
   }
   function tree(g, x, z, s = 1) {
     cyl(g, '#715749', x, 1.8 * s, z, 0.24 * s, 3.6 * s, 0.16 * s, 6)
@@ -233,6 +201,7 @@ export function buildCoast(scene) {
         for (let v of [-1, 1]) box(g, concrete, f * w * 0.48, 1.84, v * d * 0.48, 0.99, 3.78, 0.99)
     })
     chunk(x, z, 143, (g) => {
+      bayLife.frontage(g, x, z, w, d, h, s, bay)
       for (let f of [-1, 1]) {
         let side = group(g, f * w * 0.5, 0, 0)
         side.rotation.y = (f * PI) / 2
@@ -363,6 +332,7 @@ export function buildCoast(scene) {
         }
       })
     }
+  towers(chunk, facade)
   // Continuous collision surface on the road network. Road texture uses world-scale UVs.
   const roadGeo = new T.PlaneGeometry(864, 864)
   let road = place(root, new T.Mesh(roadGeo, asphalt), -192, -0.026, 0)
@@ -440,9 +410,10 @@ export function buildCoast(scene) {
       for (let q of [-17, 0, 17]) {
         if ((z === -48 && q === 17) || (z === 0 && q === -17)) continue
         palm(g, 14.92, q, 7.1 + rand() * 3.28)
-        cyl(g, concrete, 14.92, 0.173, q, 1.02, 0.215, 1.02, 12)
-        cyl(g, '#82614b', 14.92, 0.281, q, 0.843, 0.015, 0.843, 12)
+        bayLife.planter(g, 14.92, q)
       }
+      cabanas(g, z)
+      streetDetails(g, z)
       lamp(g, 8.34, -10, -1)
       bench(g, 14.11, 8, -PI / 2)
       for (let i = 0; i < 7; i++) {
@@ -475,24 +446,8 @@ export function buildCoast(scene) {
     box(g, '#ef9052', 0, 3.13, 0, 6.9, 0.61, 9)
     label(g, 'OMBAK', -3.47, 3.142, 0, 5, 0.71, '#fff2c8', '#cc5c41', -PI / 2)
   })
-  let wheel = group(root, 35, 17, -74)
-  wheel.rotation.y = -0.48
-  chunk(35, -74, 380, (g) => {
-    for (let s of [-1, 1]) for (let k of [-1, 1]) rod(g, white, [0, 17, 0], [s * 7, 0, k * 4], 0.36)
-    box(g, '#fb926a', 0, 0.73, 0, 18, 1.42, 9)
-    block(35, -74, 17, 9, 1.5)
-  })
-  for (let i = 0; i < 32; i++) {
-    const a = (i * TAU) / 32,
-      b = ((i + 1) * TAU) / 32,
-      pt = (q, r, z = 0) => [Math.cos(q) * r, Math.sin(q) * r, z]
-    for (let s of [-1, 1]) rod(wheel, i % 2 ? white : '#ff7951', pt(a, 15, s), pt(b, 15, s), 0.16)
-    rod(wheel, '#ffeec2', pt(a, 14), [0, 0, 0], 0.081)
-    rod(wheel, glow('#ff9c86'), pt(a, 13.91), pt(b, 13.91), 0.131)
-    if (i % 2 === 0) oval(wheel, pick(pop), ...pt(a, 15), 1.064, 0.961, 1.291, 8)
-  }
-  oval(wheel, '#d74767', 0, 0, 0, 2, 2, 1.7)
-  bake(wheel)
+  const wheel = pierWheel(root, chunk, block)
+  for (let j = 0; j < 16; j++) rand()
   chunk(25, 355, 530, (g) => {
     cyl(g, white, 0, 13, 0, 4.4, 26, 2.1, 16)
     cyl(g, '#db4c36', 0, 13, 0, 3.84, 10, 2.88, 16)
@@ -572,16 +527,19 @@ export function buildCoast(scene) {
     )
   }
   const green = (x, z, t) => (t + (x + z) / 96 + 800) % 16 < 8
-  let last = -2
-  function update(p, t, night, rain, low, found) {
-    wheel.rotation.z = 0.093 * t
+  let last = -2,
+    lastAt = { x: 500, z: 500 }
+  function update(p, t, night, rain, low, found, dusk = 0, ride = null) {
+    bayLife.update(t, night, rain, dusk)
+    wheel.update(t, ride)
     for (let i = 0; i < sails.length; i++) sails[i].position.y = 0.13 * Math.cos(t + i)
     for (let [i, g] of pickups.entries()) {
       g.visible = !found.includes(i)
       g.rotation.y = t * 2
       g.position.y = 1.23 + 0.14 * Math.sin(2 * t)
     }
-    if (Math.abs(t - last) < 0.14) return
+    if (Math.abs(t - last) < 0.14 && dist(lastAt, p) < 9) return
+    lastAt = { x: p.x, z: p.z }
     last = t
     for (let c of chunks) c.g.visible = dist(c, p) < c.range * (low ? 0.74 : 1)
     for (let { x, z, sig, red, green: go } of signals) {
@@ -594,12 +552,12 @@ export function buildCoast(scene) {
     }
     asphalt.roughness = 0.84 - 0.65 * rain
     poolMat.opacity = (0.19 + rain * 0.15) * night
-    neon.opacity = night * 0.81
-    for (let l of lamps) l.g.visible = night > 0.1 && dist(l, p) < (low ? 46 : 80)
+    neon.opacity = night * 0.81 + dusk * 0.42
+    for (let l of lamps) l.g.visible = night + dusk * 0.55 > 0.1 && dist(l, p) < (low ? 46 : 80)
     for (let m of facade) {
       m.emissive.setRGB(0.33, 0.19, 0.098).multiplyScalar(night * 0.9)
       m.emissiveMap = m.map
     }
   }
-  return { root, blocked, solids, green, update, seats }
+  return { wheel, street, root, blocked, solids, green, update, seats }
 }
