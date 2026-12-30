@@ -88,7 +88,7 @@ export function drawMap(c, g, yaw, big = false) {
         big ? 10 : 8,
         c.type === 4 ? '#f2a974' : '#56f8e0',
         '#232f42',
-        big ? (c.type === 4 ? 'B' : 'K') : '',
+        big ? (c.type === 4 ? 'B' : c.type === 5 ? 'M' : 'K') : '',
       )
   if (big)
     rings.forEach((s, i) => {

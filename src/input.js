@@ -120,7 +120,10 @@ export function bind(ui) {
     let down = (...codes) =>
       +codes.some((k) => keys.has(k) || Array.from(holds.values()).some((e) => e.dataset.hold === k))
     let x = pad.x + down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft')
-    let z = pad.z + down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown')
+    const gas = down('KeyW', 'ArrowUp'),
+      rev = down('KeyS', 'ArrowDown')
+    let z = (game.car && (gas || rev) ? 0 : pad.z) + gas - rev
+    let boost = !!down('KeyN', 'ShiftLeft', 'ShiftRight')
     let brake = !!down('Space'),
       run = !!down('ShiftLeft', 'ShiftRight') || Math.hypot(pad.x, pad.z) > 0.87
     let gp
@@ -143,6 +146,7 @@ export function bind(ui) {
         if (axis(2) || axis(3)) view.look(axis(2) * dt * 720, axis(3) * dt * 480, game)
         brake = brake || pressed(0)
         run = run || pressed(10)
+        boost = boost || pressed(4)
       }
       old = gp.buttons.map((b) => b.pressed)
     }
@@ -150,6 +154,6 @@ export function bind(ui) {
       x = z = 0
       brake = true
     }
-    return { x: clamp(x, -1, 1), z: clamp(z, -1, 1), brake, run, yaw: view.yaw, phone: !!ui.app }
+    return { x: clamp(x, -1, 1), z: clamp(z, -1, 1), brake, run, boost, yaw: view.yaw, phone: !!ui.app }
   }
 }

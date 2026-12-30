@@ -26,6 +26,7 @@ export class Sound {
       this.tires = this.voice('noise', 640, 0)
       this.surf = this.voice('noise', 500, 0.016)
       this.rain = this.voice('noise', 2300, 0)
+      this.burst = this.voice('noise', 900, 0)
       this.street = this.voice('sawtooth', 49, 0)
     } catch {
       this.ctx = null
@@ -102,7 +103,8 @@ export class Sound {
       m.pan.pan.value = b
     }
     const v = Math.abs(c?.speed || 0),
-      r = 38 + (v % 12) * 4.12 + v * 1.09
+      r = c?.type === 5 ? 71 + (v % 10) * 8 + v * 1.77 : 38 + (v % 9) * 5.3 + v * 1.09
+    set(this.burst, 815 + v * 19, c?.boosting ? 0.106 : 0)
     set(this.motor, r, c ? 0.15 : 0)
     set(this.hum, r * 1.497, c ? 0.066 : 0)
     set(this.tires, 517 + v * 35, c ? (g.braking && v > 4 ? 0.124 : 0.0013 * v) : 0)

@@ -92,3 +92,9 @@ Untuk uji browser, set variabel lingkungan CHROME_PATH ke lokasi berkas Chromium
 **Masih disederhanakan** — seluruh interior memakai denah dasar yang sama dengan layanan berbeda. NPC mengikuti rutinitas lokal, berhenti, merespons cuaca dan bisa diajak bicara. AI lalu lintas berjalan di lajur tetap. Patroli dapat mengejar dan menangkap pemain. Fisika mobil memakai gerak arcade, traksi, inersia, rem, kerusakan berbasis angka, dan deteksi tabrakan sederhana. Beberapa dekorasi bisa ditembus. Cuaca dan air memakai shader. Pegunungan dan gedung jauh menjadi latar. Ponsel punya 16 ikon utama dan fitur tambahan, percakapan teks terprogram, satu lagu dan simulasi layanan lokal. Foto serta transaksi tidak pernah dikirim ke internet.
 
 **Belum diimplementasikan** — skala produksi AAA atau UE5, ragdoll, motion capture, lip sync, deformasi kendaraan, motor, pesawat yang bisa dikendarai, persenjataan dan pertempuran, semua distrik dan seluruh 60 fitur ponsel dalam spesifikasi, aplikasi video, suara dialog, dan jaringan multiplayer. Tidak ada server permainan atau anti-cheat. [Catatan arsitektur](docs/ARCHITECTURE.md) menjelaskan pemisahan sesi lokal dan pekerjaan yang masih diperlukan.
+
+## Update Raiden
+
+Dekati motor hijau di kanan Nara atau panggil Raiden R7 di Ponsel → Garasi. Gunakan E atau tombol kendaraan. Tahan gas dan Shift, N, LB, atau panah ganda di HP untuk nitro. Nitro terisi lagi saat dilepas. Untuk mendapat bonus drift mobil, tahan rem tangan saat menikung lalu luruskan tanpa menabrak.
+
+Pilih Sprint Teluk, Sirkuit Neon atau Lintas Pelabuhan lewat Ponsel → Kerja. Bawa mobil atau motor ke R, berhenti dan tekan F. Bayangan biru menunjukkan jejak rekor pribadi per lintasan dan tidak punya tabrakan. Rekor dan kendaraan disimpan di browser. Save lama otomatis mendapat motor untuk tiap tokoh.

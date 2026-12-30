@@ -1,9 +1,10 @@
+import { replayFrame } from './racing.js'
 import { T, V, place, group, model, glow, dispose, box } from './art.js'
 import { clamp, move, dist, mix, turn, PI, sites, story } from './core.js'
 import { buildCoast } from './coast.js'
 import { roomScene } from './room.js'
 import { skyWorld } from './sky.js'
-import { carMesh, launchMesh, person } from './models.js'
+import { carMesh, launchMesh, bikeMesh, person } from './models.js'
 import { citizens } from './citizens.js'
 export class View {
   constructor(node) {
@@ -36,6 +37,21 @@ export class View {
     this.ambient = new T.PointLight('#ffb570', 0, 24, 1.3)
     this.scene.add(this.ambient)
     this.suri = person(this.scene, 2, 5, true)
+    this.ghost = group(this.scene)
+    const ghostPaint = new T.MeshBasicMaterial({
+      color: 0x52faff,
+      transparent: true,
+      opacity: 0.31,
+      depthWrite: false,
+    })
+    box(this.ghost, ghostPaint, 0, 0.54, 0, 1.93, 0.69, 4.4)
+    box(this.ghost, ghostPaint, 0, 1.08, 0, 1.52, 0.54, 2.44)
+    for (let j of [-1, 1]) box(this.ghost, glow('#81ffff'), j * 0.62, 0.68, 2.21, 0.52, 0.052, 0.031)
+    this.jets = group(this.scene)
+    for (const j of [-1, 1]) {
+      const m = model(this.jets, new T.ConeGeometry(0.107, 1.24, 10), glow('#68faff'), j * 0.734, 0.3, 2.85)
+      m.rotation.x = PI / 2
+    }
     this.gate = group(this.scene)
     for (let sign of [-1, 1]) {
       box(this.gate, glow('#6cffe7'), sign * 6, 2.17, 0, 0.168, 4.23, 0.18)
@@ -110,7 +126,11 @@ export class View {
   syncCars(g, pov, dt) {
     let list = g.state.cars.concat(g.taxi ? [g.taxi] : [])
     for (let [id, m] of this.cars)
-      if (!list.includes(m.c) || m.paint !== m.c.paint) {
+      if (
+        !list.includes(m.c) ||
+        m.paint !== m.c.paint ||
+        (m.c.type === 5 && m.outfit !== g.state.people[m.c.owner].outfit)
+      ) {
         dispose(m.root)
         this.cars.delete(id)
       }
@@ -122,7 +142,11 @@ export class View {
         continue
       }
       if (!m) {
-        m = (c.type === 4 ? launchMesh : carMesh)(this.scene, c)
+        m =
+          c.type === 5
+            ? bikeMesh(this.scene, c, g.state.people[c.owner].outfit)
+            : (c.type === 4 ? launchMesh : carMesh)(this.scene, c)
+        if (c.type === 5) m.outfit = g.state.people[c.owner].outfit
         m.c = c
         m.paint = c.paint
         this.cars.set(c.id, m)
@@ -174,7 +198,8 @@ export class View {
     const mobileVert = cam.aspect < 0.9
     let a = cinema ? this.yaw + 0.38 * t : this.yaw,
       tilt = cinema ? 0.29 + 0.114 * Math.sin(t) : this.pitch
-    let r = driving ? (cinema ? 10 : 6.38) : cinema ? 4.13 : inside ? 2.73 : 4.47
+    let bike = driving?.type === 5
+    let r = driving ? (cinema ? 10 : bike ? 4.98 : 6.38) : cinema ? 4.13 : inside ? 2.73 : 4.47
     if (mobileVert) r *= driving ? 1.23 : 1.12
     let centerY = driving
       ? 1.23
@@ -188,11 +213,12 @@ export class View {
     let fov = photo
       ? 53 / (ui.zoom || 1)
       : settings.fov + (mobileVert ? 8 : 0) + (driving ? clamp(Math.abs(driving.speed) * 0.195, 0, 8) : 0)
-    cam.fov = fov
+    this.zoomBoost = mix(this.zoomBoost || 0, car?.boosting ? 8 : 0, clamp(dt * 5))
+    cam.fov = fov + (photo ? 0 : this.zoomBoost)
     cam.updateProjectionMatrix()
     if (pov) {
       let eye = driving ? this.cars.get(driving.id) : null
-      let start = driving ? move(move(h, h.a, 0.115), h.a - PI / 2, 0.394) : h
+      let start = bike ? move(h, h.a, 0.036) : driving ? move(move(h, h.a, 0.115), h.a - PI / 2, 0.394) : h
       let eyeY = eye ? eye.h + 0.326 : centerY + 0.28
       if (driving && !photo) {
         tilt = clamp(tilt * 0.58, -0.21, 0.32)
@@ -238,10 +264,32 @@ export class View {
         a.rotation.y = Math.atan2(a.position.x - p.x, a.position.z - p.z)
         this.suri.pose(t, 0, false, false, ui.panel !== 'story')
       }
+      this.jets.visible = !!car?.boosting && !pov
+      if (this.jets.visible) {
+        this.jets.position.set(car.x, 0, car.z)
+        this.jets.rotation.y = -car.a
+        for (const [i, m] of this.jets.children.entries()) {
+          m.position.set(
+            (i ? 1 : -1) * (bike ? 0.24 : 0.734),
+            bike ? 0.572 : 0.298,
+            (bike ? 0.714 : 2.3) + 0.54,
+          )
+          m.scale.y = 0.96 + 0.1 * Math.sin(t * 45 + i)
+        }
+      }
+      const best = s.records[s.track],
+        ghost = s.job?.kind === 'race' && replayFrame(best, g.track.time - s.job.left)
+      this.ghost.visible = !!ghost && dist(ghost, p) > 3
+      if (this.ghost.visible) {
+        this.ghost.position.set(ghost.x, 0.05, ghost.z)
+        this.ghost.rotation.y = -ghost.a
+        this.ghost.scale.set(best.chassis === 5 ? 0.31 : 1, 1, best.chassis === 5 ? 0.51 : 1)
+      }
       this.gate.visible = s.job?.kind === 'race' && !!g.target && !s.route
       if (this.gate.visible) {
         this.gate.position.set(g.target.x, 0, g.target.z)
-        this.gate.rotation.y = [2, 5].includes(s.job.lap) ? PI / 2 : 0
+        const prev = g.track.points[s.job.lap - 1]
+        this.gate.rotation.y = Math.abs(prev.x - g.target.x) > Math.abs(prev.z - g.target.z) ? PI / 2 : 0
       }
       let { night, wet } = this.sky.update(p, s.time, t, s.climate, dt, cam)
       g.wet = wet

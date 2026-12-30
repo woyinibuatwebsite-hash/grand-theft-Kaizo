@@ -1,3 +1,4 @@
+import { tracks, upgradeSave, recordFrame, scoreDrift } from './racing.js'
 import {
   newGame,
   safeState,
@@ -15,7 +16,6 @@ import {
   district,
   sites,
   poi,
-  race,
   route,
   roadNode,
   onLand,
@@ -51,10 +51,13 @@ export class Game {
   get here() {
     return this.inside ? this.roomPos : this.p
   }
+  get track() {
+    return tracks[this.state.track] || tracks.race
+  }
   get target() {
     const g = this.state
     if (g.route) return g.route
-    if (g.job) return g.job.kind === 'race' ? race[g.job.lap] : poi[g.job.to]
+    if (g.job) return g.job.kind === 'race' ? this.track.points[g.job.lap] : poi[g.job.to]
     let q = story[g.stage]
     return q && q.person === g.active ? poi[q.at] : null
   }
@@ -64,12 +67,17 @@ export class Game {
     if (g.route) return ['GPS', g.route.name || 'Pin pribadi']
     if (g.job)
       return g.job.kind === 'race'
-        ? ['Sprint Teluk', g.job.lap + ' / 6  •  ' + Math.ceil(g.job.left) + ' detik']
+        ? [
+            this.track.title,
+            g.job.lap + ' / ' + (this.track.points.length - 1) + '  •  ' + Math.ceil(g.job.left) + ' detik',
+          ]
         : ['Kurir cepat', 'Antar ke ' + poi[g.job.to].name]
     if (!q) return ['Jelajah bebas', 'Koin teluk  ' + g.found.length + ' / 6']
     return [q.name, g.active === q.person ? q.verb : 'Ganti ke ' + g.people[q.person].name]
   }
   restore(s) {
+    upgradeSave(s)
+    this.drift = null
     this.state = s
     this.inside = null
     this.seat = null
@@ -220,7 +228,7 @@ export class Game {
     if (this.car && Math.abs(this.car.speed) > 2.2) return null
     const s = this.nearest(p, sites, this.car ? 6.9 : 3.34)
     if (s?.kind === 'race' && !g.job && this.car && this.car.type !== 4)
-      return ['race', this.car ? 'Mulai sprint' : 'Sprint • Bawa mobil', s]
+      return ['race', 'Mulai ' + this.track.title, s]
     if (s?.kind === 'garage' && this.car) return ['garage', 'Servis kendaraan', s]
     if (this.car) return ['exitCar', 'Keluar • ' + spec[this.car.type].name]
     let q = story[g.stage]
@@ -232,7 +240,7 @@ export class Game {
     if (bench) return ['sit', 'Duduk di bangku', bench]
     let n = this.nearest(p, this.people.ped, 2.5, (n) => n.mesh.root.visible)
     if (n) return ['talk', 'Sapa ' + n.name, n]
-    if (s?.kind === 'race') return ['race', 'Sprint • Bawa mobil', s]
+    if (s?.kind === 'race') return ['race', 'Sprint • Bawa kendaraan', s]
     if (s) return ['visit', 'Jelajahi ' + s.name, s]
     return null
   }
@@ -277,6 +285,8 @@ export class Game {
         if (!exit) return this.say('Pintu terhalang')
         c.speed = 0
         c.pilot = null
+        c.boosting = false
+        this.drift = null
         p.car = null
         Object.assign(p, exit)
         this.emit('fx', 'door')
@@ -284,8 +294,8 @@ export class Game {
         break
       }
       case 'race':
-        if (this.car) this.job('race')
-        else this.say('Naik mobil lalu berhenti di garis start')
+        if (this.car) this.job(g.track)
+        else this.say('Naik kendaraan lalu berhenti di garis start')
         break
       case 'enter':
         if (g.wanted) return this.say('Lolos dari patroli dulu')
@@ -377,17 +387,32 @@ export class Game {
   job(kind) {
     let g = this.state
     if (g.job) return this.say('Selesaikan kerjaan aktif dulu')
-    if (kind === 'race' && (!this.car || this.car.type === 4 || dist(this.p, poi.race) > 7)) {
+    const track = tracks[kind]
+    if (track) g.track = kind
+    if (
+      track &&
+      (!this.car || this.car.type === 4 || dist(this.p, poi.race) > 7 || Math.abs(this.car.speed) > 2.2)
+    ) {
       g.route = poi.race
-      this.say('Bawa mobil ke garis start')
+      this.say(track.title + ' • Berhenti di garis start')
       return
     }
     g.route = null
-    g.job =
-      kind === 'race'
-        ? { kind, lap: 1, left: 90 }
-        : { kind: 'delivery', to: dist(this.p, poi.clinic) > 128 ? 'clinic' : 'cafe' }
-    this.say(kind === 'race' ? 'Lewati 6 gerbang dalam 90 detik' : 'Paket diterima • Antar ke titik biru')
+    g.job = track
+      ? { kind: 'race', lap: 1, left: track.time, samples: [], chassis: this.car.type }
+      : { kind: 'delivery', to: dist(this.p, poi.clinic) > 128 ? 'clinic' : 'cafe' }
+    if (track) {
+      const c = this.car,
+        next = track.points[1]
+      c.a = c.angle = this.p.a = Math.atan2(next.x - c.x, c.z - next.z)
+      c.speed = 0
+      this.emit('resetView')
+    }
+    this.say(
+      track
+        ? track.title + ' • ' + (track.points.length - 1) + ' gerbang / ' + track.time + ' dtk'
+        : 'Paket diterima • Antar ke titik biru',
+    )
   }
   garageCar() {
     return this.car || this.state.cars[this.p.vehicleIds.at(-1)]
@@ -414,7 +439,7 @@ export class Game {
     if (!loc) return this.say('Ruang parkir penuh')
     Object.assign(c, loc, { a, angle: a, speed: 0 })
     this.state.route = { ...loc, name: spec[c.type].name }
-    this.say('Mobil menunggu di tanda GPS')
+    this.say(spec[c.type].name + ' menunggu di GPS')
   }
   buyCar(type) {
     const p = this.p,
@@ -494,7 +519,8 @@ export class Game {
           this.notify('$95 masuk ke rekening.', 'Koperasi', q)
         }
     }
-    this.steer = x
+    this.steer = c ? this.steer + (x - this.steer) * Math.min(1, dt * (x ? 14 : 20)) : x
+    if (!c) this.drift = null
     this.braking = brake || (c && c.speed * z < 0)
     this.accident -= dt
     if (this.taxi) {
@@ -509,12 +535,20 @@ export class Game {
         if (dist(p, b) < 0.15) this.taxi.way.shift()
       }
     } else if (c) {
-      let b = drive(c, z, x, brake, this.wet, dt)
+      let b = drive(c, z, this.steer, brake, this.wet, dt, input.boost)
+      const bike = c.type === 5
       let hit =
-        this.state.cars.find((k) => c !== k && dist(b, k) < 2.29 && dist(b, k) < dist(c, k)) ||
-        this.people.traffic.find((k) => dist(b, k) < 2.65 && dist(b, k) < dist(c, k))
+        this.state.cars.find(
+          (k) =>
+            c !== k &&
+            dist(b, k) < (bike ? 0.77 : 1.145) + (k.type === 5 ? 0.77 : 1.145) &&
+            dist(b, k) < dist(c, k),
+        ) || this.people.traffic.find((k) => dist(b, k) < (bike ? 1.97 : 2.65) && dist(b, k) < dist(c, k))
       const offRoad = c.type === 4 ? b.x < 41.6 || b.x > 137 || Math.abs(b.z) > 419 : !onLand(b.x, b.z)
-      if (offRoad || hit || this.world.blocked(b.x, b.z, 1.28)) {
+      const crash = offRoad || hit || this.world.blocked(b.x, b.z, bike ? 0.62 : 1.28)
+      scoreDrift(this, c, dt, brake, crash)
+      if (crash) {
+        c.boosting = false
         const v = Math.abs(c.speed)
         if (this.accident <= 0 && v > 3.8 && c.type !== 4) {
           this.accident = 0.7
@@ -597,18 +631,28 @@ export class Game {
       const job = g.job
       if (job) {
         if (job.kind === 'race') {
+          const track = this.track,
+            elapsed = track.time - job.left
+          if (c) recordFrame(job, c, elapsed)
           job.left -= dt
           if (job.left <= 0) {
             g.job = null
             this.say('Waktu habis • Coba lagi di garis start')
-          } else if (c && dist(c, race[job.lap]) < 9) {
+          } else if (c && dist(c, track.points[job.lap]) < 9) {
             job.lap++
             this.emit('fx', 'notify')
-            if (job.lap === race.length) {
-              g.best = Math.min(g.best || 999, 90 - job.left)
-              this.pay(450, 'Sprint')
+            if (job.lap === track.points.length) {
+              const time = track.time - job.left,
+                best = !g.records[g.track] || time < g.records[g.track].time
+              if (best) g.records[g.track] = { time, samples: job.samples, chassis: job.chassis }
+              if (g.track === 'race') g.best = g.records.race.time
+              this.pay(track.pay, track.title)
               g.job = null
-              this.emit('complete', 'Sprint Teluk  +$450')
+              this.emit(
+                'complete',
+                (best ? 'Rekor baru' : 'Finis') + ' • ' + time.toFixed(2) + ' dtk  +$' + track.pay,
+              )
+              this.save(0, true)
             }
           }
         } else if (dist(p, poi[job.to]) < 6) {

@@ -13,6 +13,7 @@ export function inputPacket(actor, seq, raw) {
     yaw: raw.yaw,
     run: !!raw.run,
     brake: !!raw.brake,
+    boost: !!raw.boost,
     phone: !!raw.phone,
   }
 }

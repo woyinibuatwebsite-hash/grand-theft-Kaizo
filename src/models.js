@@ -213,7 +213,7 @@ export function person(parent, id = 0, color = 0, extra = false) {
     shade.visible = !swim
   }
   pose(0, 0)
-  return { root, body, pose, shade }
+  return { root, body, pose, shade, waist, head, pony, limbs }
 }
 function loft(p, c, rows) {
   // Cross sections [z, width, lower edge, upper edge, top width]
@@ -357,8 +357,72 @@ export function carMesh(p, c, simple = false) {
       bake(rim)
       wheels.push({ wheel, rim, z })
     }
+  if (sport && !simple) {
+    for (const s of [-1, 1]) {
+      for (const z of [-1.55, 1.55]) {
+        const y = z < 0 ? h - 0.046 : h + 0.069
+        box(
+          rigid,
+          '#211e30',
+          s * 0.141,
+          y,
+          z < 0 ? -1.669 : 1.859,
+          0.17,
+          0.018,
+          z < 0 ? 0.85 : 0.457,
+          0,
+          0,
+          z < 0 ? -0.105 : 0.023,
+        )
+        for (let j = -2; j <= 2; j++)
+          box(
+            rigid,
+            '#222231',
+            s * 0.958,
+            0.445 + j * 0.013,
+            0.914 + j * 0.062,
+            0.042,
+            0.193,
+            0.032,
+            0,
+            0,
+            -0.47,
+          )
+      }
+      for (let j = 0; j < 4; j++)
+        box(
+          rigid,
+          trim,
+          s * 0.59,
+          h + 0.039 - j * 0.003,
+          -0.901 - j * 0.076,
+          0.276,
+          0.025,
+          0.041,
+          0,
+          0,
+          -0.13,
+        )
+      rod(rigid, '#ffb951', [s * 0.994, 0.309, 1.256], [s * 0.963, 0.277, -1.216], 0.012)
+    }
+    for (let i = 1; i <= 6; i++)
+      box(
+        windows,
+        trim,
+        0,
+        roof - 0.03 - i * 0.051,
+        0.656 + i * 0.123,
+        1.387 + i * 0.029,
+        0.021,
+        0.067,
+        0,
+        0,
+        0.355,
+      )
+  }
   bake(rigid)
   bake(shell)
+  polish(shell)
   let bars = []
   let inside = group(frame),
     steering = group(inside, -0.398, h + 0.041, -0.726)
@@ -520,4 +584,171 @@ export function launchMesh(parent, c) {
       wake.scale.z = 1 + 0.066 * Math.cos(t * 11)
     },
   }
+}
+
+// Clearcoat with a procedural horizon reflection on the batched paint surfaces.
+const enamel = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.29, metalness: 0.13 })
+enamel.onBeforeCompile = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <opaque_fragment>',
+    `
+  vec3 eDir=normalize(vViewPosition);
+  vec3 refl=inverseTransformDirection(reflect(-eDir,normal),viewMatrix);
+  float fresnel=pow(1.-max(0.,dot(normal,eDir)),3.);
+  float edge=1.-smoothstep(.005,.22,abs(refl.y-.19));
+  float shade=smoothstep(-.15,.35,refl.y);
+  float band=smoothstep(.4,.55,sin(refl.x*17.+refl.z*13.));
+  vec3 env=mix(vec3(.046,.024,.032),vec3(.19,.41,.66),shade)+vec3(.72,.39,.25)*edge*(.27+.6*band);
+  outgoingLight+=env*(.07+.36*fresnel)*min(1.,length(outgoingLight)+.12);
+  #include <opaque_fragment>
+ `,
+  )
+}
+function polish(p) {
+  for (const o of p.children) if (o.userData.baked && o.material.isMeshStandardMaterial) o.material = enamel
+}
+export function bikeMesh(parent, c, outfit = 0) {
+  const root = group(parent),
+    lean = group(root),
+    core = group(lean),
+    fork = group(lean, 0, 0.345, -0.766),
+    color = paint[c.paint],
+    al = '#9da9bc',
+    gold = '#f7aa49',
+    rubber = '#101421',
+    block = '#343946'
+  function wheel(base, z, rear) {
+    const g = group(base, 0, rear ? 0.35 : 0, z)
+    function ring(rad, tube, col, offset = 0) {
+      const m = model(g, new T.TorusGeometry(rad, tube, 9, 28), col, offset, 0, 0)
+      m.rotation.y = PI / 2
+    }
+    ring(0.258, rear ? 0.098 : 0.084, rubber)
+    ring(0.195, 0.031, block)
+    for (const j of [-1, 1]) {
+      ring(0.215, 0.007, color, j * 0.057)
+      ring(0.119, 0.017, al, j * 0.076)
+    }
+    rod(g, block, [-0.128, 0, 0], [0.128, 0, 0], 0.06)
+    for (let i = 0; i < 8; i++) {
+      const a = (TAU * i) / 8
+      rod(g, block, [0, 0, 0], [0, 0.181 * Math.sin(a), 0.181 * Math.cos(a)], 0.018, 0.012)
+    }
+    bake(g)
+    return g
+  }
+  const front = wheel(fork, 0, false),
+    rear = wheel(lean, 0.745, true)
+  loft(core, rubber, [
+    [-0.5, 0.12, 0.255, 0.52],
+    [-0.29, 0.226, 0.19, 0.7],
+    [0.22, 0.17, 0.26, 0.693],
+    [0.88, 0.122, 0.815, 0.882],
+  ])
+  loft(core, color, [
+    [-0.95, 0.113, 0.766, 0.864],
+    [-0.61, 0.28, 0.6, 1.003],
+    [-0.394, 0.26, 0.273, 0.864],
+    [-0.02, 0.206, 0.226, 0.731],
+    [0.29, 0.108, 0.465, 0.567],
+  ])
+  loft(core, color, [
+    [0.175, 0.17, 0.627, 0.747],
+    [0.49, 0.213, 0.737, 0.87],
+    [0.915, 0.139, 0.846, 0.965],
+  ])
+  loft(core, trim, [
+    [0.025, 0.12, 0.706, 0.814],
+    [0.366, 0.187, 0.701, 0.799],
+    [0.602, 0.164, 0.822, 0.921],
+  ])
+  oval(core, color, 0, 0.815, -0.213, 0.238, 0.19, 0.292, 16)
+  cyl(core, al, 0, 1, -0.201, 0.065, 0.012)
+  loft(core, glass, [
+    [-0.951, 0.102, 0.81, 0.86],
+    [-0.715, 0.2, 0.88, 1.05],
+    [-0.551, 0.173, 1.031, 1.146],
+  ])
+  for (const s of [-1, 1]) {
+    rod(fork, gold, [s * 0.113, 0, 0], [s * 0.151, 0.651, 0.261], 0.042, 0.028)
+    rod(fork, block, [s * 0.113, 0, 0], [s * 0.128, 0.285, 0.119], 0.051, 0.05)
+    rod(core, block, [s * 0.137, 0.349, 0.75], [s * 0.155, 0.531, 0.03], 0.051, 0.072)
+    rod(core, al, [s * 0.132, 0.339, 0.732], [s * 0.193, 0.641, 0.187], 0.023)
+    rod(core, trim, [s * 0.152, 0.412, 0.095], [s * 0.262, 0.412, 0.142], 0.032)
+    rod(core, block, [s * 0.271, 0.979, -0.581], [s * 0.366, 1.099, -0.626], 0.014)
+    oval(core, trim, s * 0.384, 1.115, -0.638, 0.094, 0.054, 0.048)
+    oval(core, mirrorGlass, s * 0.384, 1.115, -0.61, 0.078, 0.042, 0.031)
+    rod(fork, al, [0, 0.667, 0.248], [s * 0.324, 0.636, 0.372], 0.021)
+    rod(fork, rubber, [s * 0.235, 0.638, 0.35], [s * 0.372, 0.622, 0.39], 0.029)
+    rod(core, glow('#dffffa'), [s * 0.036, 0.786, -0.956], [s * 0.225, 0.873, -0.773], 0.021, 0.033)
+    rod(core, '#f6e9d4', [s * 0.271, 0.745, -0.599], [s * 0.202, 0.459, 0.016], 0.019, 0.009)
+    rod(core, trim, [s * 0.222, 0.43, 0.239], [s * 0.239, 0.536, 0.657], 0.074, 0.095)
+    rod(core, al, [s * 0.239, 0.536, 0.661], [s * 0.242, 0.551, 0.712], 0.085, 0.069)
+    rod(core, rubber, [s * 0.242, 0.551, 0.71], [s * 0.243, 0.554, 0.728], 0.055)
+    for (let j = 0; j < 4; j++)
+      box(core, block, s * (0.25 - 0.009 * j), 0.608 - 0.048 * j, -0.335, 0.049, 0.021, 0.223, 0, 0, 0.21)
+  }
+  rod(core, trim, [0, 0.829, 0.776], [0, 0.606, 0.986], 0.024)
+  label(core, 'R7  •  ' + (701 + c.id), 0, 0.625, 0.991, 0.232, 0.088, '#1d2742', '#fff1d4')
+  box(core, rubber, 0, 1.025, -0.476, 0.307, 0.16, 0.045, 0, 0, -0.44)
+  box(core, glow('#163847'), 0, 1.026, -0.451, 0.268, 0.124, 0.009, 0, 0, -0.44)
+  const bars = []
+  for (let i = 0; i < 12; i++)
+    bars.push(
+      box(
+        lean,
+        glow(i < 9 ? '#4afde3' : '#ff7944'),
+        -0.108 + i * 0.019,
+        1.035,
+        -0.438,
+        0.013,
+        0.046,
+        0.008,
+        0,
+        0,
+        -0.44,
+      ),
+    )
+  const tail = box(lean, glow('#ff233f'), 0, 0.883, 0.921, 0.24, 0.04, 0.036)
+  const blink = [-1, 1].map((s) => box(lean, glow('#ffc04e'), s * 0.178, 0.824, 0.812, 0.084, 0.034, 0.062))
+  bake(core)
+  polish(core)
+  bake(fork)
+  const rider = person(lean, c.owner, outfit)
+  rider.root.position.set(0, c.owner ? -0.066 : -0.023, 0.24)
+  rider.shade.visible = false
+  rider.head.visible = rider.pony.visible = false
+  const helmet = group(rider.waist, 0, 0.722, 0)
+  oval(helmet, trim, 0, 0, 0, 0.168, 0.192, 0.188, 18)
+  oval(helmet, color, 0, 0.051, 0.008, 0.17, 0.151, 0.185, 18)
+  oval(helmet, glass, 0, 0.011, -0.077, 0.169, 0.103, 0.157, 18)
+  oval(helmet, trim, 0, -0.086, -0.117, 0.138, 0.073, 0.11, 14)
+  for (const s of [-1, 1]) rod(helmet, sole, [s * 0.025, 0.166, 0.105], [s * 0.064, -0.006, 0.177], 0.014)
+  bake(helmet)
+  polish(helmet)
+  for (const { s, upper, lower, arm, fore } of rider.limbs) {
+    upper.rotation.set(1.51, 0, s * 0.284)
+    lower.rotation.x = -1.73
+    arm.rotation.set(1.07, 0, s * 0.253)
+    fore.rotation.x = 0.964
+  }
+  const shade = blob(root, 0, 0, 1.82, 3.37, 0.042)
+  function setPose(t, steer = 0, brake = false, pov = false) {
+    root.position.set(c.x, 0.018, c.z)
+    root.rotation.y = -c.a
+    const moving = clamp(Math.abs(c.speed) / 14),
+      riding = c.pilot != null
+    lean.rotation.z = riding ? -steer * moving * 0.485 : 0.137
+    fork.rotation.y = -steer * (0.415 - 0.31 * moving)
+    front.rotation.x = rear.rotation.x = -(c.travel || 0) / 0.35
+    rider.root.visible = riding && !pov
+    rider.waist.rotation.x = -0.52 - 0.16 * moving - 0.083 * Number(!!c.boosting)
+    helmet.rotation.x = -rider.waist.rotation.x * 0.82
+    helmet.rotation.y = -steer * 0.32
+    tail.material = glow(brake ? '#ffb885' : '#ff204b')
+    blink.forEach((b, i) => (b.visible = c.blink === 2 * i - 1 && t % 0.8 < 0.4))
+    bars.forEach((bar, i) => (bar.visible = pov && i <= 1 + (Math.abs(c.speed) % 10)))
+  }
+  setPose(0)
+  return { root, shade, setPose, h: 1.165 }
 }

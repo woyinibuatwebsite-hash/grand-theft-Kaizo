@@ -46,6 +46,7 @@ export const spec = [
   { name: 'Batu 4×4', top: 32, acc: 7, grip: 5.6, brake: 14, price: 1150 },
   { name: 'Sagara Patrol', top: 44, acc: 9, grip: 7, brake: 16, price: 0 },
   { name: 'Arus 22', top: 26, acc: 6.8, grip: 3.4, brake: 9, price: 0 },
+  { name: 'Raiden R7', top: 57, acc: 15, grip: 9.2, brake: 22, price: 0 },
 ]
 export const sites = [
   ['start', 'Kios Ombak', 12, -21, 'shop', 'OMBAK'],
@@ -163,6 +164,7 @@ export function playerCar(id, type, x, z, paintIndex, owner = -1, a = 0) {
     angle: a,
     lights: false,
     blink: 0,
+    boost: 100,
   }
 }
 export function profile(id) {
@@ -269,21 +271,42 @@ export function transfer(p, n, to) {
   account(p, n, to ? 'Setor' : 'Tarik', to)
   return true
 }
-export function drive(c, gas, steer, handbrake, wet, dt) {
+export function drive(c, gas, steer, handbrake, wet, dt, nitro = false) {
   const sp = spec[c.type],
     braking = c.speed * gas < 0,
     engine = c.damage < 100 && c.fuel > 0
   let force = braking ? sp.brake : engine ? sp.acc * (1 - c.damage * 0.005) : 0
-  c.speed += gas * force * dt
+  const bike = c.type === 5
+  c.boost ??= 100
+  if (c.boost >= 30) c.locked = false
+  c.boosting = !!(
+    nitro &&
+    gas > 0.15 &&
+    !braking &&
+    !handbrake &&
+    engine &&
+    c.type !== 4 &&
+    !c.locked &&
+    c.boost > 0
+  )
+  c.boost = clamp(c.boost + (c.boosting ? -24 : 6) * dt, 0, 100)
+  if (c.boost === 0) c.locked = true
+  c.speed += gas * force * dt * (c.boosting ? 1.93 : 1)
   if (!gas || handbrake || !engine)
     c.speed -= Math.sign(c.speed) * Math.min(Math.abs(c.speed), dt * (handbrake ? 13 : 3.6))
-  c.speed = clamp(c.speed, -11, sp.top * (1 - (0.42 * c.damage) / 100))
+  const top = sp.top * (1 - 0.0042 * c.damage)
+  c.speed = clamp(
+    c.speed,
+    -11,
+    c.boosting ? top * 1.28 : Math.max(top, c.speed - Math.min(19 * dt, Math.max(0, c.speed - top))),
+  )
   const pace = Math.abs(c.speed)
   c.a +=
-    ((steer * Math.sign(c.speed) * Math.min(1, pace / 4) * 2.15) / (1 + pace * 0.029)) *
+    ((steer * Math.sign(c.speed) * Math.min(1, pace / 4) * (bike ? 2.84 : c.type === 4 ? 2.15 : 2.46)) /
+      (1 + pace * 0.027)) *
     dt *
     (handbrake ? 1.33 : 1)
-  c.angle += turn(c.angle, c.a) * Math.min(1, dt * (handbrake ? 1.65 : sp.grip * (1 - wet * 0.32)))
+  c.angle += turn(c.angle, c.a) * Math.min(1, dt * (handbrake && !bike ? 1.65 : sp.grip * (1 - wet * 0.32)))
   c.travel = (c.travel || 0) + c.speed * dt
   if (c.type !== 4) c.fuel = Math.max(0, c.fuel - pace * dt * 0.006)
   return move(c, c.angle, c.speed * dt)

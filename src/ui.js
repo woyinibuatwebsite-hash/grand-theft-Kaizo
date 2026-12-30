@@ -213,6 +213,8 @@ export class UI {
             'P  •  Ponsel     /     M  •  Peta     /     Esc  •  Jeda',
             'B  •  Merunduk     /     H  •  Klakson     /     L  •  Lampu',
             'Q dan R  •  Sein     /     T  •  Radio',
+            'Shift / N / LB • Nitro saat gas. Di HP tahan tombol panah ganda. Geser mobil dengan rem tangan saat berbelok, lalu luruskan untuk bonus drift.',
+            'Ponsel → Kerja • Pilih balapan. M di peta menandai motor pribadi.',
             'Perahu Arus • Cek ikon B di peta, dekati pantai dan naik seperti mobil.',
             'Sentuh • Tarik stik sampai tepi untuk lari. Saat menyetir, geser stik atau tahan pedal panah. Ketuk tombol kuning untuk interaksi.',
             'Gamepad • Stik kiri bergerak, kanan kamera, A lompat atau rem tangan, X interaksi, Y ganti tokoh, B HP, Start jeda. Menu pakai sentuh atau mouse.',
@@ -318,7 +320,9 @@ export class UI {
       case 'map':
         title = 'Sagara Bay'
         body =
-          hint('Ketuk peta untuk pasang pin. K untuk mobil, B untuk perahu, kuning untuk koin dan misi.') +
+          hint(
+            'Ketuk peta untuk pasang pin. K untuk mobil, M untuk motor, B untuk perahu, kuning untuk koin dan misi.',
+          ) +
           '<div class="mapgrid"><canvas id="atlas" width="500" height="760"></canvas><div class="poilist">' +
           line('goal', 'Ikuti misi', 'flag') +
           line('app:taxi', 'Pesan taksi', 'taxi') +
@@ -567,8 +571,23 @@ export class UI {
             '</b> <span>KM/H</span><small>' +
             (c.type === 4
               ? 'ARUS 22 • LAUT'
-              : Math.ceil(c.fuel) + '% BBM · ' + Math.floor(100 - c.damage) + '% MOBIL') +
-            '</small>'
+              : Math.ceil(c.fuel) + '% BBM · ' + Math.floor(100 - c.damage) + '% KONDISI') +
+            '</small>' +
+            (c.type === 4
+              ? ''
+              : '<div class="nitro"><i style="width:' +
+                Math.round(c.boost) +
+                '%"></i><strong>' +
+                (G.drift
+                  ? 'DRIFT  ' + Math.floor(G.drift.points) + ' PT'
+                  : c.locked
+                    ? 'ISI ULANG'
+                    : c.boosting
+                      ? 'BOOST'
+                      : this.touch
+                        ? 'NITRO'
+                        : 'SHIFT • NITRO') +
+                '</strong></div>')
         : '',
     )
     put(
@@ -582,6 +601,7 @@ export class UI {
       'touch',
       c
         ? button('horn', 'volume', 'Klakson') +
+            (c.type === 4 ? '' : press('KeyN', 'boost', 'Nitro')) +
             press('Space', 'stop', 'Rem tangan') +
             press('KeyS', 'down', 'Rem atau mundur', true) +
             press('KeyW', 'up', 'Gas', true)

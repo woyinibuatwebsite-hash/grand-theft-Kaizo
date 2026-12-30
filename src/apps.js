@@ -1,3 +1,4 @@
+import { tracks } from './racing.js'
 import { miniApp, miniAction } from './handset.js'
 import { el, esc, put, icon, btn, line, row, hint, field, skyIcon, money } from './icons.js'
 import {
@@ -314,14 +315,30 @@ export function renderApp(u) {
         (g.job
           ? line('cancelJob', 'Batalkan kerjaan', 'close')
           : line('job:delivery', 'Kurir cepat • +$235', 'package') +
-            line('job:race', 'Sprint Teluk • +$450', 'car')) +
-        hint('Rekor sprint • ' + (g.best ? g.best.toFixed(1) + ' dtk' : 'Belum ada waktu')) +
+            '<h3>Balap waktu</h3>' +
+            hint(
+              'Pilih lintasan, lalu berhenti di garis start dengan mobil atau motor. Bayangan biru memutar rekor terbaikmu.',
+            ) +
+            Object.entries(tracks)
+              .map(
+                ([id, t]) =>
+                  line('job:' + id, t.title, g.track === id ? 'flag' : 'car', '+$' + t.pay) +
+                  hint(
+                    t.points.length -
+                      1 +
+                      ' gerbang • ' +
+                      t.time +
+                      ' dtk' +
+                      (g.records[id] ? ' • Rekor ' + g.records[id].time.toFixed(2) + ' dtk' : ''),
+                  ),
+              )
+              .join('')) +
         hint('Koleksi • ' + g.found.length + ' dari 6 koin teluk')
       break
     case 'garage': {
       h =
         info() +
-        (u.panel && G.car ? line('leaveCar', 'Turun dari mobil', 'car') : '') +
+        (u.panel && G.car ? line('leaveCar', 'Turun dari kendaraan', 'car') : '') +
         '<h3>' +
         spec[c.type].name +
         '</h3>' +
@@ -344,7 +361,7 @@ export function renderApp(u) {
               : '',
           )
           .join('') +
-        hint('Servis berlaku untuk mobil aktif atau pembelian terakhir.')
+        hint('Servis berlaku untuk kendaraan aktif atau pembelian terakhir.')
       break
     }
     case 'taxi':
@@ -619,15 +636,15 @@ export function appAction(u, k, a) {
       G.interact(true)
       return true
     case 'repair':
-      if (c.damage === 0 && c.fuel === 100) G.say('Mobil sudah prima')
+      if (c.damage === 0 && c.fuel === 100) G.say('Kendaraan sudah prima')
       else if (G.pay(u.panel ? -60 : -120, 'Servis')) {
         c.fuel = 100
         c.damage = 0
-        G.say('Mobil siap dipakai')
+        G.say('Kendaraan siap dipakai')
       }
       break
     case 'paint':
-      if (c.paint !== i && G.pay(-50, 'Cat mobil')) {
+      if (c.paint !== i && G.pay(-50, 'Cat kendaraan')) {
         c.paint = i
         G.say('Cat diganti')
       }

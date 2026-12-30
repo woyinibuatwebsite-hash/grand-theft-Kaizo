@@ -239,3 +239,59 @@ test('fixed steps agree across different frame rates', () => {
   }
   for (let rate of [30, 45, 60, 90]) assert.deepEqual(run(rate).actors, run(60).actors)
 })
+
+import { tracks, replayFrame, scoreDrift } from '../src/racing.js'
+test('legacy garages receive one motorbike per profile and nitro survives reload', () => {
+  const g = setup()
+  g.restore(newGame())
+  for (const p of g.state.people)
+    assert.equal(p.vehicleIds.filter((id) => g.state.cars[id].type === 5).length, 1)
+  Object.assign(g.p, grid(11.65, 54))
+  g.interact(true)
+  assert.equal(g.car.type, 5)
+  g.advance(0.4, { z: 1, boost: true })
+  assert.ok(g.car.speed > 10 && g.car.boost < 100)
+  const fuel = g.car.boost
+  g.save(2, true)
+  g.restore(readSlot(2))
+  assert.equal(g.car.boost, fuel)
+  g.advance(0.1)
+  assert.ok(g.car.boost > fuel)
+  assert.equal(g.p.vehicleIds.length, 2)
+})
+test('three races pay once and keep separate replays', () => {
+  const g = setup()
+  g.interact(true)
+  let cash = g.p.cash
+  for (const [key, t] of Object.entries(tracks)) {
+    const place = (o) => {
+      for (const q of [g.car, g.p]) Object.assign(q, grid(o.x, o.z))
+    }
+    place(poi.race)
+    g.job(key)
+    g.advance(0.2)
+    for (const pt of t.points.slice(1)) {
+      place(pt)
+      g.advance(0.2)
+    }
+    cash += t.pay
+    assert.equal(g.p.cash, cash)
+    assert.equal(g.state.job, null)
+    const record = g.state.records[key]
+    assert.equal(replayFrame(record, 0.05).x, poi.race.x)
+    assert.equal(replayFrame(record, record.time + 1), null)
+  }
+  assert.equal(Object.keys(g.state.records).length, 3)
+})
+test('clean drift pays and crash cancels bonus', () => {
+  const g = setup(),
+    car = g.state.cars[0]
+  const slide = () => scoreDrift(g, { ...car, a: 0.59, angle: 0, speed: 19 }, 0.6, true, false)
+  const cash = g.p.cash
+  slide()
+  scoreDrift(g, car, 0.1, false, true)
+  assert.equal(g.p.cash, cash)
+  slide()
+  scoreDrift(g, { ...car, speed: 11 }, 0.7, false, false)
+  assert.ok(g.p.cash > cash)
+})
